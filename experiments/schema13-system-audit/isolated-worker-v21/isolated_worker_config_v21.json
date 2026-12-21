@@ -1,0 +1,28 @@
+{
+  "config_version": "v2.1-isolated-oneshot-preflight",
+  "endpoint_route": "/glow-gateway-4locks/",
+  "endpoint_base_url": "https://peachpuff-frog-205135.hostingersite.com/glow-gateway-4locks/",
+  "worker_principal_id": "hk-worker-01",
+  "worker_scope": "worker",
+  "auth_header_name": "X-Glow-Principal-Token",
+  "permitted_job_id": "JOB-edf4b272bb4f19f8",
+  "project_allowlist": [
+    "proj-d8701b44ad06"
+  ],
+  "credit_ceiling": 0,
+  "renderer_disabled": true,
+  "env_var_names_only": [
+    "GLOW_GATEWAY_4LOCKS_PRINCIPALS_FILE",
+    "GLOW_GATEWAY_4LOCKS_RENDER_DISABLED",
+    "GLOW_GATEWAY_4LOCKS_STATE_DIR",
+    "GLOW_ISO_WORKER_CRED_FILE"
+  ],
+  "paths": {
+    "state_dir": "$HOME/.glow-isolated-worker-v21/state",
+    "queue_dir": "$HOME/.glow-isolated-worker-v21/queue",
+    "journal_file": "$HOME/.glow-isolated-worker-v21/journal/oneshot_v21.jsonl",
+    "lock_file": "$HOME/.glow-isolated-worker-v21/run.lock",
+    "oneshot_marker_file": "$HOME/.glow-isolated-worker-v21/oneshot.consumed.json",
+    "credential_file": "$HOME/.glow-isolated-worker-v21/worker_cred.token"
+  }
+}

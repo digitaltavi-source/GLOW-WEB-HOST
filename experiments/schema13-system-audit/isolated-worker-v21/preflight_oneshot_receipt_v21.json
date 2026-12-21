@@ -1,0 +1,233 @@
+{
+  "receipt_type": "GLOW_VIDEO_HOST_ISOLATED_ONESHOT_WORKER_V2_1_RECEIPT",
+  "status": "HOLD duy\u1ec7t d\u1ef1ng \u2014 ch\u1edd Hya ki\u1ec3m ch\u1ee9ng",
+  "self_scoring": false,
+  "generated_at_utc": "2026-12-21T15:53:38.452+00:00",
+  "base_commit_sha": "3508cfab8d5a93bdf1ffdc48ce681301908b0879",
+  "main_branch_untouched_sha": "df3ae5fb56abffff904aff95c2a113090a8d573f",
+  "hard_limits": {
+    "render_invocations": 0,
+    "credit": 0,
+    "renderer_disabled_unconditionally": true,
+    "live_poller_touched": false,
+    "live_gateway_touched": false,
+    "secrets_or_token_hashes_included": false
+  },
+  "pinned_artifacts": {
+    "worker_path": "experiments/schema13-system-audit/isolated-worker-v21/isolated_oneshot_worker_v21.py",
+    "worker_sha256": "04e79edd3371d4e4749ef79e7ea7a251a26dc432bbddbf36ba8422e0ff74967e",
+    "config_path": "experiments/schema13-system-audit/isolated-worker-v21/isolated_worker_config_v21.json",
+    "config_sha256": "06d724298cbbe7c846ef5c792fb79ed0f42790952dfd1ae62e98fe33baae5fbe",
+    "interpreter": "/usr/bin/python3",
+    "interpreter_version": "3.14.4",
+    "exact_command_template": "python3 experiments/schema13-system-audit/isolated-worker-v21/isolated_oneshot_worker_v21.py --config experiments/schema13-system-audit/isolated-worker-v21/isolated_worker_config_v21.json",
+    "cwd": "repo_root",
+    "env_var_names_only": [
+      "GLOW_GATEWAY_4LOCKS_PRINCIPALS_FILE",
+      "GLOW_GATEWAY_4LOCKS_RENDER_DISABLED",
+      "GLOW_GATEWAY_4LOCKS_STATE_DIR",
+      "GLOW_ISO_WORKER_CRED_FILE"
+    ],
+    "live_poller_before_sha256": "d5097b6994750cc2660d36ed0a2f2b0616a9c85bf35b03919d0c392591557ee3",
+    "live_poller_after_sha256": "d5097b6994750cc2660d36ed0a2f2b0616a9c85bf35b03919d0c392591557ee3",
+    "live_poller_byte_identical": true
+  },
+  "static_scan_proof": {
+    "forbidden_markers_checked": [
+      ".glow-gateway-state",
+      "poller_hau_ky.py",
+      "mcp-queue-v2",
+      "mcp-queue-sop",
+      "mcp-queue-v3b",
+      "GLOW_GATEWAY_SECRET_FILE"
+    ],
+    "config_hits": [],
+    "worker_hits_outside_denylist": [],
+    "clean_zero_live_refs": true
+  },
+  "anti_overlap_and_oneshot_proof": {
+    "concurrent_first_holder": {
+      "exit_code": 0,
+      "body": {
+        "ok": true,
+        "status": "DRY_RUN_ACCEPTED_NO_RENDER",
+        "job_id": "JOB-edf4b272bb4f19f8",
+        "worker_principal_id": "hk-worker-01",
+        "render_invocations": 0,
+        "credit": 0,
+        "claims": 0,
+        "journal_seq": 2,
+        "journal_last_hash": "3faa91308fc5de740d749d3dccd8077743ba91e7f9bd9af60849eefb0219bb3b",
+        "events": [
+          "PREFLIGHT_STARTED",
+          "PREFLIGHT_DRY_RUN_ACCEPTED"
+        ]
+      }
+    },
+    "concurrent_second_rejected": {
+      "exit_code": 11,
+      "body": {
+        "ok": false,
+        "error": "CONCURRENT_LOCK_HELD",
+        "claims": 0
+      }
+    },
+    "sequential_second_rejected": {
+      "exit_code": 12,
+      "body": {
+        "ok": false,
+        "error": "ONESHOT_ALREADY_CONSUMED",
+        "claims": 0
+      }
+    }
+  },
+  "pre_claim_gate_matrix": {
+    "wrong_route_live": {
+      "exit_code": 21,
+      "body": {
+        "ok": false,
+        "error": "REJECT_ROUTE_NOT_ISOLATED",
+        "exit_code": 21,
+        "claims": 0
+      }
+    },
+    "second_synthetic_job_id": {
+      "exit_code": 22,
+      "body": {
+        "ok": false,
+        "error": "REJECT_JOB_ID_NOT_PERMITTED",
+        "exit_code": 22,
+        "claims": 0
+      }
+    },
+    "live_like_job_id": {
+      "exit_code": 22,
+      "body": {
+        "ok": false,
+        "error": "REJECT_JOB_ID_NOT_PERMITTED",
+        "exit_code": 22,
+        "claims": 0
+      }
+    },
+    "unlisted_project": {
+      "exit_code": 23,
+      "body": {
+        "ok": false,
+        "error": "REJECT_PROJECT_NOT_ALLOWLISTED",
+        "exit_code": 23,
+        "claims": 0
+      }
+    },
+    "nonzero_credit": {
+      "exit_code": 24,
+      "body": {
+        "ok": false,
+        "error": "REJECT_CREDIT_NOT_ZERO",
+        "exit_code": 24,
+        "claims": 0
+      }
+    },
+    "bad_cred_perm_0644": {
+      "exit_code": 25,
+      "body": {}
+    }
+  },
+  "hostinger_v21_auth_matrix": {
+    "bad_worker_credential": {
+      "http": 401,
+      "error": "PRINCIPAL_AUTH_INVALID"
+    },
+    "wrong_scope_proposer_polling": {
+      "http": 403,
+      "error": "PRINCIPAL_SCOPE_DENIED"
+    },
+    "mismatched_client_id": {
+      "http": 403,
+      "error": "PRINCIPAL_ID_MISMATCH"
+    },
+    "valid_worker_empty_poll": {
+      "http": 200,
+      "error": null
+    }
+  },
+  "counters": {
+    "live_before": {
+      "seq": 13,
+      "total_jobs": 13,
+      "counts": {
+        "COMPLETED": 11,
+        "DEAD": 2
+      },
+      "canon_sha256": "03e40639fc5de3ec4c69afb4b34ca892d11105c718c3d0fd65d5703acea7893d"
+    },
+    "live_after": {
+      "seq": 13,
+      "total_jobs": 13,
+      "counts": {
+        "COMPLETED": 11,
+        "DEAD": 2
+      },
+      "canon_sha256": "03e40639fc5de3ec4c69afb4b34ca892d11105c718c3d0fd65d5703acea7893d"
+    },
+    "live_unchanged": true,
+    "iso_state_unchanged": true,
+    "host_staging_cleaned": true
+  },
+  "journal_and_tamper_proof": {
+    "journal_path": "experiments/schema13-system-audit/isolated-worker-v21/sample_hash_chained_journal_v21.jsonl",
+    "journal_sha256": "d14590637cee1d6186935e4c360e9d4b323dc1217353250147357ea39dc9263c",
+    "resume_first_append": {
+      "exit_code": 0,
+      "body": {
+        "ok": true,
+        "entry": {
+          "seq": 3,
+          "prev_hash": "3faa91308fc5de740d749d3dccd8077743ba91e7f9bd9af60849eefb0219bb3b",
+          "job_id": "JOB-edf4b272bb4f19f8",
+          "event": "PREFLIGHT_RESUMED_REPLAY_CHECK",
+          "ts_utc": "2026-12-21T15:53:37.112+00:00",
+          "meta": {
+            "render_invocations": 0,
+            "credit": 0,
+            "mode": "DRY_RUN_RESUME"
+          },
+          "hash": "118edb27af2204b601acc7ae8c52b3df1c21774c24970922e7675b23536b691d"
+        },
+        "seq": 3,
+        "last_hash": "118edb27af2204b601acc7ae8c52b3df1c21774c24970922e7675b23536b691d",
+        "claims": 0
+      }
+    },
+    "resume_duplicate_skipped": {
+      "exit_code": 0,
+      "body": {
+        "ok": true,
+        "entry": {
+          "skipped_duplicate": true,
+          "seq": 3,
+          "hash": "118edb27af2204b601acc7ae8c52b3df1c21774c24970922e7675b23536b691d",
+          "job_id": "JOB-edf4b272bb4f19f8",
+          "event": "PREFLIGHT_RESUMED_REPLAY_CHECK"
+        },
+        "seq": 3,
+        "last_hash": "118edb27af2204b601acc7ae8c52b3df1c21774c24970922e7675b23536b691d",
+        "claims": 0
+      }
+    },
+    "verify_clean": {
+      "exit_code": 0,
+      "body": {
+        "ok": true,
+        "entries": 3,
+        "last_hash": "118edb27af2204b601acc7ae8c52b3df1c21774c24970922e7675b23536b691d"
+      }
+    },
+    "verify_after_1byte_tamper": {
+      "exit_code": 31,
+      "body": {
+        "ok": false,
+        "error": "JOURNAL_CHAIN_BROKEN at seq=1"
+      }
+    }
+  }
+}
