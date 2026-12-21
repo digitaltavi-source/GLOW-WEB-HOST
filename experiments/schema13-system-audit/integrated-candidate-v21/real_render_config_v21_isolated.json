@@ -1,0 +1,41 @@
+{
+  "config_id": "glow-v21-isolated-real-render-cfg-01",
+  "execution_enabled": false,
+  "contract": "glow-staging-1.0.0",
+  "pinned_worker_sha256": "bb6a2316883afcd1d496fac6ee5b9c658fa138d4126c872194b0598cc47ae973",
+  "pinned_gateway_sha256": "a7fe3fdcfa495b811058dd8f6c65d6a422b4f4a09592806a6779ca19d775fe15",
+  "gateway_route": "/glow-gateway-4locks/",
+  "worker_id": "hk-worker-01",
+  "worker_scope": "worker",
+  "auth_header": "X-Glow-Principal-Token",
+  "env_var_names_only": [
+    "GLOW_WORKER_PRINCIPAL_TOKEN",
+    "GLOW_GATEWAY_HMAC_SECRET",
+    "GLOW_GATEWAY_4LOCKS_STATE_DIR",
+    "GLOW_GATEWAY_4LOCKS_PRINCIPALS_FILE",
+    "GLOW_GATEWAY_SECRET_FILE"
+  ],
+  "isolated_paths": {
+    "state_dir": "$HOME/.glow-gateway-4locks-state",
+    "principals_file": "$HOME/.glow-gateway-4locks-principals.json",
+    "worker_workdir": "/var/lib/glow-v21-isolated-worker",
+    "journal_file": "/var/lib/glow-v21-isolated-worker/journal.jsonl",
+    "intent_file": "/var/lib/glow-v21-isolated-worker/write_ahead_intent.json",
+    "lock_file": "/var/lib/glow-v21-isolated-worker/worker.lock",
+    "oneshot_marker_file": "/var/lib/glow-v21-isolated-worker/oneshot_marker.json"
+  },
+  "factory": "hau-ky",
+  "allowed_project_id": "proj-d8701b44ad06",
+  "single_approval_bound_job": true,
+  "credit_ceiling": 0,
+  "one_shot": true,
+  "real_hau_ky_endpoints": {
+    "render_preview_export": "http://127.0.0.1:8771/render_preview_export",
+    "status_by_attempt_id": "http://127.0.0.1:8771/status"
+  },
+  "qc_policy": {
+    "require_pass": true,
+    "max_frame_diff": 0,
+    "min_ssim": 0.99
+  }
+}

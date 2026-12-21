@@ -1,0 +1,31 @@
+# GLOW V2.1 Supplementary Proof 1 — Pinned Isolated Real-Render Config + Same-attempt_id Reconcile-Only (0 Render Calls)
+# Status: HOLD dựng thật — chờ Hya kiểm chứng
+ran_at_utc=2026-12-21T16:44:59.225+00:00
+pinned_worker_sha256=bb6a2316883afcd1d496fac6ee5b9c658fa138d4126c872194b0598cc47ae973
+pinned_gateway_sha256=a7fe3fdcfa495b811058dd8f6c65d6a422b4f4a09592806a6779ca19d775fe15
+real_render_config_sha256=9be8ef7479fccc462ca208697c780f0361fe64489083a322e6b2bbce32000f96
+static_scan={"has_execution_enabled_false": true, "has_live_poller_path": false, "has_live_route_exact": false, "has_live_secret_path": false, "has_live_state_dir": false, "has_raw_secret_values": false}
+
+[RECONCILE_ONLY_RUN]
+job_id=JOB-3e429faf49dae250
+approval_id=APR-a72a10852c32add7
+attempt_id=ATT-supp-e1-0001
+stub_port_used=48099 (NOT real port 8771)
+render_calls_in_this_run=0
+status_queries_attempt_ids=["ATT-supp-e1-0001", "ATT-supp-e1-0001"]
+all_queries_same_attempt_id=True
+journal_seq_before=3 journal_hash_before=63c94e1b132415e144755e6f274813c6d5cca9f29d5c3291a1b0ccebac7dadb8
+pass_a_unknown={"exit": 42, "journal_hash": "f9b9ffb2ad9964ab9ab935bcfd5460ca8cb189eb21758fa2107eadf4e244b9ee", "journal_seq": 4, "status": "HOLD_UNCERTAIN"}
+pass_b_completed={"complete_http": 200, "exit": 0, "journal_hash": "9ee80456f484a58d35ee750a42b9a73c6f43fa134a020e33ff9eee12febcdce8", "journal_seq": 7, "status": "COMPLETED"}
+journal_seq_after=7 journal_hash_after=9ee80456f484a58d35ee750a42b9a73c6f43fa134a020e33ff9eee12febcdce8
+
+[HASH_CHAINED_JOURNAL_JSONL]
+{"event":"JOB_CLAIMED","hash":"cdb221add7f16c5384dd15e85cd40de325a1a125a76ffdc792465467b5790cd7","job_id":"JOB-3e429faf49dae250","meta":{"approval_id":"APR-a72a10852c32add7","attempt_id":"ATT-supp-e1-0001","gateway_receipt_seq":1,"worker_id":"hk-worker-01"},"prev_hash":"0000000000000000000000000000000000000000000000000000000000000000","seq":1,"ts_utc":"2026-12-21T16:45:06.215+00:00"}
+{"event":"WRITE_AHEAD_INTENT","hash":"d52f9dc7d69b68ac8d93198a5503122f8ca19a5c092d6544f6f52595747e46c8","job_id":"JOB-3e429faf49dae250","meta":{"approval_id":"APR-a72a10852c32add7","attempt_id":"ATT-supp-e1-0001","credit_ceiling":0,"plan_hash":"e949e2719d24c6fb6199e2bb7887d5fe35d225a11c1a43920b44de2a45d271ab","prev_journal_hash":"cdb221add7f16c5384dd15e85cd40de325a1a125a76ffdc792465467b5790cd7","prev_journal_seq":1},"prev_hash":"cdb221add7f16c5384dd15e85cd40de325a1a125a76ffdc792465467b5790cd7","seq":2,"ts_utc":"2026-12-21T16:45:06.219+00:00"}
+{"event":"HOLD_UNCERTAIN","hash":"63c94e1b132415e144755e6f274813c6d5cca9f29d5c3291a1b0ccebac7dadb8","job_id":"JOB-3e429faf49dae250","meta":{"approval_id":"APR-a72a10852c32add7","attempt_id":"ATT-supp-e1-0001","complete_called":false,"reason":"PriorTimeoutSimulated","rerender_called":false},"prev_hash":"d52f9dc7d69b68ac8d93198a5503122f8ca19a5c092d6544f6f52595747e46c8","seq":3,"ts_utc":"2026-12-21T16:45:06.222+00:00"}
+{"event":"HOLD_UNCERTAIN","hash":"f9b9ffb2ad9964ab9ab935bcfd5460ca8cb189eb21758fa2107eadf4e244b9ee","job_id":"JOB-3e429faf49dae250","meta":{"approval_id":"APR-a72a10852c32add7","attempt_id":"ATT-supp-e1-0001","complete_called":false,"queried_status":"UNKNOWN","rerender_called":false},"prev_hash":"63c94e1b132415e144755e6f274813c6d5cca9f29d5c3291a1b0ccebac7dadb8","seq":4,"ts_utc":"2026-12-21T16:45:06.229+00:00"}
+{"event":"RECONCILE_FINAL_OUTCOME_RECORDED","hash":"7ed630003e967be1fc96b0a6deb4fa8f7628e7faadca547889ac5e49f27460ba","job_id":"JOB-3e429faf49dae250","meta":{"approval_id":"APR-a72a10852c32add7","attempt_id":"ATT-supp-e1-0001","final_outcome":"COMPLETED","rerender_called":false},"prev_hash":"f9b9ffb2ad9964ab9ab935bcfd5460ca8cb189eb21758fa2107eadf4e244b9ee","seq":5,"ts_utc":"2026-12-21T16:45:06.232+00:00"}
+{"event":"QC_CHECKED","hash":"7e3f3f1eef8ffeab0ba5631de272bfe23d83992c3b06f34a3b6035d51073ea0b","job_id":"JOB-3e429faf49dae250","meta":{"attempt_id":"ATT-supp-e1-0001","checks":{"export_sha_ok":true,"frame_diff_ok":true,"pass":true,"preview_sha_ok":true,"ssim_ok":true},"qc_ok":true},"prev_hash":"7ed630003e967be1fc96b0a6deb4fa8f7628e7faadca547889ac5e49f27460ba","seq":6,"ts_utc":"2026-12-21T16:45:06.234+00:00"}
+{"event":"GATEWAY_COMPLETE_RECORDED","hash":"9ee80456f484a58d35ee750a42b9a73c6f43fa134a020e33ff9eee12febcdce8","job_id":"JOB-3e429faf49dae250","meta":{"approval_id":"APR-a72a10852c32add7","attempt_id":"ATT-supp-e1-0001","credit":0,"duplicate":false,"gateway_status":"COMPLETED","reconciled_from_seq":5},"prev_hash":"7e3f3f1eef8ffeab0ba5631de272bfe23d83992c3b06f34a3b6035d51073ea0b","seq":7,"ts_utc":"2026-12-21T16:45:07.226+00:00"}
+
+[SECRETS_REDACTION_CHECK] tokens=0 secrets=0 per_token_hashes=0 customer_data=0

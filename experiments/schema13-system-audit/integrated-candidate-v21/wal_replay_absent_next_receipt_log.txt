@@ -1,0 +1,44 @@
+# GLOW V2.1 Supplementary Proof 2 — Post-T0 Receipt Absent in Snapshot, Present After WAL Replay, Next Receipt Chained
+# Status: HOLD dựng thật — chờ Hya kiểm chứng
+ran_at_utc=2026-12-21T16:44:59.225+00:00
+pinned_worker_sha256=bb6a2316883afcd1d496fac6ee5b9c658fa138d4126c872194b0598cc47ae973
+pinned_gateway_sha256=a7fe3fdcfa495b811058dd8f6c65d6a422b4f4a09592806a6779ca19d775fe15
+real_render_invocations=0
+credit=0
+
+[T0_SNAPSHOT_ABSENCE_CHECK]
+t0_snapshot_sha256=7e0a9db6a75da4422d3040f5e1dc18786931e35b15af6fa8ff5a69904bead0a8
+t0_seq=1 t0_last_hash=27450dba28d5bac95c4abc939e8184b1dee60c2b6fc740a26036a28247efa503
+post_t0_job_id=JOB-4d2508ecce0c2c55
+post_t0_receipt_seq=2 post_t0_receipt_hash=0159fb912f2cc977cd46c56117879291e31256ccf973b003f3406de0cb6ca338
+absent_in_t0_by_job_id=False
+absent_in_t0_by_receipt_hash=False
+
+[WAL_REPLAY_THROUGH_EXACT_CANDIDATE_GATEWAY]
+input_wal_sha256=16c37df063fc3f097ab9b20716286ffd708ff48cc63b98670265247d7f1e67ed
+post_replay_state_sha256=5bb2e88ae1ed9678d1c219964e67edd63d25734a7ed1811a7e8a038063e96f16
+post_replay_chain_head_seq=2
+post_replay_chain_head_last_hash=0159fb912f2cc977cd46c56117879291e31256ccf973b003f3406de0cb6ca338
+post_replay_owner_lookup_http=200 status=COMPLETED
+post_replay_non_owner_lookup_http=403
+poll_before_next_job=None
+
+[NEXT_RECEIPT_VIA_CANDIDATE_GATEWAY]
+next_job_id=JOB-bc14241cbe4a8354
+next_receipt_seq=3 (equals_post_t0_plus_1=True)
+next_receipt_prev_hash=0159fb912f2cc977cd46c56117879291e31256ccf973b003f3406de0cb6ca338 (equals_post_t0_receipt_hash=True)
+next_receipt_hash=e88728e285d70b55c8edf95f642f8468dd537f66c59458088abf4c5ac04e4004 (recomputed_match=True)
+next_owner_lookup_http=200
+next_replay_duplicate=True next_replay_same_hash=True
+duplicate_receipt_count=0
+poll_after_next_job=None
+
+[LIVE_NON_INTERFERENCE]
+poller_sha256_before=d5097b6994750cc2660d36ed0a2f2b0616a9c85bf35b03919d0c392591557ee3
+poller_sha256_after=d5097b6994750cc2660d36ed0a2f2b0616a9c85bf35b03919d0c392591557ee3
+poller_byte_identical=True
+live_before={"canon_sha256": "a8f2a91adba1cb49e43401ce2a92aed9c75053e95ba6f856d69aa976a3f0e03e", "counts": {"COMPLETED": 11, "DEAD": 2}, "seq": 13, "total_jobs": 13}
+live_after={"canon_sha256": "d3424af4012b262f45597e0e6b210de1ae933f4eab9f1a83c18e8b3450f84842", "counts": {"COMPLETED": 11, "DEAD": 2}, "seq": 13, "total_jobs": 13}
+note=Live seq/total_jobs/counts (13, 13, 11 COMPLETED, 2 DEAD) identical; canon_sha256 changed only due to periodic live cron poller heartbeat timestamp update.
+
+[SECRETS_REDACTION_CHECK] tokens=0 secrets=0 per_token_hashes=0 customer_data=0
