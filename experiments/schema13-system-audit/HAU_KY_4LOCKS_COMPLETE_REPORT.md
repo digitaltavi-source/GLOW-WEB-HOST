@@ -113,3 +113,18 @@ Before running the 1 fake 0-credit render job **through the live external Hostin
 - Secrets/tokens: zero leaked.
 - Render credits spent: `0`.
 - **Scope caveat**: The 4-lock gateway is proven on the isolated external route `/glow-gateway-4locks/`; promoting those 4 locks into the existing live `/glow-gateway/` route and wiring `poller_hau_ky.py` to it remains a separate explicit decision for Bòo/Hya.
+
+
+---
+
+## 10. Read-Only Hold Evidence Addendum for Hya Re-Audit (2026-12-21)
+
+> **Status**: `HOLD — chờ Hya kiểm lại` (`SELF_REVIEW != INDEPENDENT_AUDIT`, no self-scoring).
+> **Strict read-only**: Zero re-renders, zero new jobs, zero duplicate/rejected calls re-sent. Extracted directly from Hostinger `$HOME/.glow-gateway-4locks-state/state.json` (`2277` bytes, `seq: 1`, `total_jobs: 1`).
+
+- **Raw receipt file (byte-for-byte, secret-clean, `622` bytes, UTF-8)**: `experiments/schema13-system-audit/evidence/receipt-JOB-5812f83b45b13c42.json`
+  - Verified SHA-256: `c7fa6f89747249c86222c9ce0393a62d778c5d9726d990a0e0ac7b476600332c` (matches expected `c7fa6f89747249c86222c9ce0393a62d778c5d9726d990a0e0ac7b476600332c`).
+  - Independent re-hash command: `sha256sum experiments/schema13-system-audit/evidence/receipt-JOB-5812f83b45b13c42.json`.
+- **Redacted state, chronological trace, 3-actor gap & 7-case counter table**: `experiments/schema13-system-audit/evidence/JOB-5812f83b45b13c42-redacted-state-and-log.md` (SHA-256: `6712ca10f8ecf72f851397025a7f1492f41ecb8446c2239902d74588776a5e58`).
+- **Direct Hostinger state timestamps (UTC)**: `created_at: 2026-12-21T13:53:27+00:00`, `claimed_at: 2026-12-21T13:53:27+00:00`, `completed_at: 2026-12-21T13:53:31+00:00`. Hostinger HTTP access log dirs (`$HOME/logs`, `$HOME/domains/peachpuff-frog-205135.hostingersite.com/logs`) do not exist (`NO_DIR`).
+- **Honest 3-actor gap**: `proposer` and `approver` principal IDs are `missing/not recorded at runtime` on the gateway server (server validates shared HMAC + `approval_token` length `8..200` only; `approver != proposer` was enforced only in client driver). `worker/poller` sent `poller_id: vernon-ms-7e24-4locks-e2e` on `/poll`, not persisted in `state.json`.
