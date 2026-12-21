@@ -161,3 +161,11 @@
 - Evidence 1: pinned `real_render_config_v21_isolated.json` (`9be8ef7479fccc462ca208697c780f0361fe64489083a322e6b2bbce32000f96`, `execution_enabled = false`, zero live paths); reconcile-only on `ATT-supp-e1-0001` ran with `render_calls_in_this_run = 0`, `rc = [42, 0]`.
 - Evidence 2: post-`T0` receipt (`JOB-4d2508ecce0c2c55`, `seq = 2`) confirmed absent in `T0` snapshot (`false` by both `job_id` & `receipt_hash`), present after WAL replay (`HTTP 200`), and next receipt (`seq = 3`, `prev_hash = 0159fb912f2cc977cd46c56117879291e31256ccf973b003f3406de0cb6ca338`) chained cleanly with `duplicate_receipt_count = 0`.
 - Live `/glow-gateway/` (`seq = 13`, `13` jobs, `11 COMPLETED`, `2 DEAD`; canon SHA rotated only from live cron heartbeat) & live `poller_hau_ky.py` (`d5097b6994750cc2660d36ed0a2f2b0616a9c85bf35b03919d0c392591557ee3`) untouched; `real_render_invocations = 0`, `credit = 0`.
+
+## 2026-12-21 — Lệnh Đêm Của Bòo (Overnight Report, Plan B Executed)
+- Base `sandbox` commit: `afc1e562be9512431a371b12a29f1489e8231771` (`main` untouched at `df3ae5fb56abffff904aff95c2a113090a8d573f`).
+- Conductor ops skill `07-glow-conductor-ops-single.md` verified (`4122a30a1df1658b0fa835becf6b00301b412be9c8da8b4f89ff4fe11593f225`).
+- Trio consensus on `afc1e562`: **`CHƯA ĐỒNG THUẬN`** (Hya chưa có verdict mới trên `afc1e562`; Kit chưa có sign-off mới trên `afc1e562`) → **Plan B executed**, `real_render_invocations = 0`, `credit = 0`.
+- All 10 files in `integrated-candidate-v21/` verified byte-for-byte; noted prompt 63-char typo for `real_render_config_v21_isolated.json` (actual 64-char SHA-256 ends in `...000f96`).
+- Live `poller_hau_ky.py` (`d5097b6994750cc2660d36ed0a2f2b0616a9c85bf35b03919d0c392591557ee3`), Hostinger `/glow-gateway-4locks/index.php` (`a7fe3fdcfa495b811058dd8f6c65d6a422b4f4a09592806a6779ca19d775fe15`), and live `/glow-gateway/` (`seq = 13`, `11 COMPLETED`, `2 DEAD`) untouched.
+- Local Hậu Kỳ `127.0.0.1:8771` read-only check: `GET /` `HTTP 200`, `GET /health` `HTTP 403` (`BAD_TOKEN` — session-token-gated, up and listening).
