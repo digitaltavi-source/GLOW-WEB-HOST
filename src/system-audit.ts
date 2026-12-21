@@ -396,12 +396,39 @@ class SystemAuditReceiptStore{
   mkdirSync(this.dir,{recursive:true});
   const deadline=Date.now()+5000;
   let fd:number|null=null;
+  const tryReclaimStaleLock=():boolean=>{
+   try{
+    const raw=readFileSync(this.lockPath,'utf8').trim();
+    if(!raw)return false;
+    const parsed=JSON.parse(raw) as {pid?:unknown};
+    const pid=typeof parsed?.pid==='number'&&Number.isInteger(parsed.pid)&&parsed.pid>0?parsed.pid:null;
+    if(pid===null||pid===process.pid)return false;
+    try{
+     process.kill(pid,0);
+     return false; // Owner PID is alive (or exists with EPERM).
+    }catch(sigErr){
+     if((sigErr as NodeJS.ErrnoException)?.code!=='ESRCH')return false;
+    }
+    unlinkSync(this.lockPath);
+    return true;
+   }catch{
+    return false;
+   }
+  };
   while(fd===null){
    try{
     fd=openSync(this.lockPath,'wx',0o600);
+    writeFileSync(fd,JSON.stringify({pid:process.pid,created_at:Date.now()})+'\n','utf8');
+    fsyncSync(fd);
    }catch(err){
+    if(fd!==null){
+     try{closeSync(fd);}catch{/* ignore */}
+     try{unlinkSync(this.lockPath);}catch{/* ignore */}
+     fd=null;
+    }
     const code=(err as NodeJS.ErrnoException)?.code;
     if(code!=='EEXIST')throw err;
+    if(tryReclaimStaleLock())continue;
     if(Date.now()>=deadline)throw Error('SYSTEM_AUDIT_LOCK_TIMEOUT');
     await new Promise(r=>setTimeout(r,10));
    }
@@ -435,7 +462,7 @@ function splitToolInput(raw:unknown):SystemAuditEnvelope{
  return {report:raw};
 }
 
-type Write=(subject:string,request:WebRequestType,actor:ReturnType<typeof evidenceAdmissionActor>)=>Promise<WebResponseType>;
+type Write=(subject:string,request:WebRequestType,actor:ReturnType<typeof evidenceAdmissionActor>,beforeEffectGuard?:()=>void)=>Promise<WebResponseType>;
 
 export function createSystemAuditExecutor(write:Write,options:SystemAuditExecutorOptions={}){
  const store=new SystemAuditReceiptStore(options.storeDir??defaultStoreDir());
@@ -505,31 +532,37 @@ export function createSystemAuditExecutor(write:Write,options:SystemAuditExecuto
      throw Error('BUSINESS_KEY_CONFLICT');
     }
 
-    // Invariant #2: Re-read the clock INSIDE the lock right at the write point
-    // (immediately before persisting the in_flight intent and invoking the writer).
-    const nowAtWritePoint=nowFn();
-    const actorAtWritePoint=evidenceAdmissionActor(auth,nowAtWritePoint);
-    const approval=verifySystemAuditApproval({
-     token:env.approval_token,
-     trustedIssuers:getIssuers(),
-     expectedActorId:actorAtWritePoint.actor_id,
-     expectedOperation:SYSTEM_AUDIT_OPERATION,
-     expectedSnapshotHash:snapshotHash,
-     nowSec:nowAtWritePoint
-    });
+    // Canonical authorization guard (Gap #2 kaizen): evaluates fresh clock, OAuth actor,
+    // and scoped HMAC approval (operation, actor, snapshot_hash, strict budget_cap===0, expires_at).
+    const assertAuthorizedAt=()=>{
+     const ts=nowFn();
+     const verifiedActor=evidenceAdmissionActor(auth,ts);
+     const verifiedApproval=verifySystemAuditApproval({
+      token:env.approval_token,
+      trustedIssuers:getIssuers(),
+      expectedActorId:verifiedActor.actor_id,
+      expectedOperation:SYSTEM_AUDIT_OPERATION,
+      expectedSnapshotHash:snapshotHash,
+      nowSec:ts
+     });
+     return {ts,verifiedActor,verifiedApproval};
+    };
+
+    // Check #1: Before persisting in_flight intent (failure leaves 0 disk changes).
+    const preIntent=assertAuthorizedAt();
 
     const jobId=`job-${sha256Hex(idempotencyKey+':'+payloadHash).slice(0,12)}`;
     const requestId=deterministicUuid(jobId);
 
     // Invariant #1: Persist atomic durable in_flight intent on disk BEFORE invoking writer.
-    // If the process stops or response is lost after writer executes and before receipt commit,
-    // any resend/restart sees this record and holds for reconciliation without re-invoking writer.
+    // If the process stops (incl. SIGKILL) or response is lost after writer executes and before
+    // receipt commit, any resend/restart sees this record and holds for reconciliation.
     const inFlightJob:StoredJob={
      schema_version:SYSTEM_AUDIT_SCHEMA_VERSION,
      tool:SYSTEM_AUDIT_OPERATION,
      job_id:jobId,
      request_id:requestId,
-     actor_id:actorAtWritePoint.actor_id,
+     actor_id:preIntent.verifiedActor.actor_id,
      idempotency_key:idempotencyKey,
      business_key:businessKey,
      snapshot_hash:snapshotHash,
@@ -538,8 +571,8 @@ export function createSystemAuditExecutor(write:Write,options:SystemAuditExecuto
      receipt_ref:null,
      audit_id:null,
      pending_reason:'writer_dispatch_in_flight',
-     created_at:nowAtWritePoint,
-     updated_at:nowAtWritePoint
+     created_at:preIntent.ts,
+     updated_at:preIntent.ts
     };
     const inFlightState:StoreState={
      schema_version:SYSTEM_AUDIT_SCHEMA_VERSION,
@@ -551,6 +584,20 @@ export function createSystemAuditExecutor(write:Write,options:SystemAuditExecuto
     };
     commit(inFlightState);
 
+    // Check #2 (Gap #2 kaizen): Re-verify IMMEDIATELY AFTER in_flight fsync completes and
+    // BEFORE entering/invoking the writer. Guaranteed 0 writer effect has occurred if this fails,
+    // so atomically roll back the un-dispatched in_flight intent and leave 0/0/0/0/0 on disk.
+    let preEffect:{ts:number;verifiedActor:ReturnType<typeof evidenceAdmissionActor>;verifiedApproval:SystemAuditApprovalPayload};
+    try{
+     preEffect=assertAuthorizedAt();
+    }catch(preEffectErr){
+     commit(state);
+     throw preEffectErr;
+    }
+
+    const nowAtWritePoint=preEffect.ts;
+    const actorAtWritePoint=preEffect.verifiedActor;
+    const approval=preEffect.verifiedApproval;
     const actor={...actorAtWritePoint,authority_scopes:['ADMIT_SYSTEM_AUDIT']};
     const request:WebRequestType={
      request_id:requestId,
@@ -560,9 +607,12 @@ export function createSystemAuditExecutor(write:Write,options:SystemAuditExecuto
      input:{action:'register_system_audit',args:report}
     };
 
+    const beforeEffectGuard=()=>{assertAuthorizedAt();};
     let backendResponse:WebResponseType;
     try{
-     backendResponse=await write(String(auth!.extra!.sub),request,actor);
+     // Once write(...) is entered, NEVER roll back on error/timeout/crash: always preserve
+     // in_flight / pending_reconcile for reconciliation with 0 duplicate writes.
+     backendResponse=await write(String(auth!.extra!.sub),request,actor,beforeEffectGuard);
     }catch(writeErr){
      // Post-intent writer error/timeout/lost-response: NEVER roll back to missing.
      // Persist pending_reconcile so subsequent calls hold for reconciliation with 0 duplicate effects.

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {closeSync,mkdtempSync,openSync,readFileSync,rmSync,unlinkSync,writeFileSync} from 'node:fs';
+import {spawn} from 'node:child_process';
+import {closeSync,existsSync,mkdtempSync,openSync,readFileSync,rmSync,unlinkSync,writeFileSync} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
@@ -348,6 +349,129 @@ test('Invariant #2 approval valid before AND at write point writes exactly once'
  unlinkSync(lockPath);
 
  const out=await pending;
+ assert.equal(out.replayed,false);
+ assert.equal(writerCalls,1);
+ assert.deepEqual(run.diskCounts(),{jobs_count:1,idem_keys_count:1,business_keys_count:1,receipts_count:1,audits_count:1});
+}));
+
+test('Gap #1 kaizen: real OS SIGKILL right after 1 writer effect and before receipt commit recovers stale lock and never re-invokes writer',withTempStore(async dir=>{
+ const effectFile=path.join(dir,'effect.count');
+ const childScript=path.join(dir,'sigkill-child.mjs');
+ const token=makeApproval();
+ const moduleUrl=new URL('../src/system-audit.js',import.meta.url).href;
+
+ const script=`
+import {readFileSync,writeFileSync} from 'node:fs';
+import {createSystemAuditExecutor} from ${JSON.stringify(moduleUrl)};
+
+const dir=${JSON.stringify(dir)};
+const effectFile=${JSON.stringify(effectFile)};
+const auth=${JSON.stringify(auth)};
+const report=${JSON.stringify(baseReport)};
+const token=${JSON.stringify(token)};
+const trustedIssuers=${JSON.stringify(TRUSTED_ISSUERS)};
+
+const run=createSystemAuditExecutor(async()=>{
+ // Simulate durable side effect occurring on disk (counter 0 -> 1).
+ const prev=0;
+ writeFileSync(effectFile,String(prev+1),'utf8');
+ // Verify in_flight intent is already durable on disk before SIGKILL.
+ const disk=JSON.parse(readFileSync(dir+'/store.json','utf8'));
+ const jobs=Object.values(disk.jobs);
+ if(jobs.length!==1||jobs[0].state!=='in_flight')process.exit(99);
+ // Kill THIS real OS process right after writer effect and BEFORE receipt commit!
+ process.kill(process.pid,'SIGKILL');
+ return {request_id:'never',status:'accepted',exposure:'MODEL_SESSION_PRIVATE',result:{payload:{audit_id:'SA-'+'b'.repeat(32)}},public_evidence:[],errors:[]};
+},{storeDir:dir,trustedIssuers});
+
+await run(auth,{...report,idempotency_key:'idem-real-sigkill',approval_token:token,connector_options:{budget_cap:0}});
+`;
+ writeFileSync(childScript,script,'utf8');
+
+ const exit=await new Promise<{code:number|null;signal:NodeJS.Signals|null}>((resolve,reject)=>{
+  const child=spawn(process.execPath,[childScript],{stdio:['ignore','pipe','pipe']});
+  child.on('error',reject);
+  child.on('exit',(code,signal)=>resolve({code,signal}));
+ });
+
+ assert.equal(exit.signal,'SIGKILL',`expected real OS SIGKILL, got code=${exit.code} signal=${exit.signal}`);
+ assert.equal(readFileSync(effectFile,'utf8'),'1');
+ const diskAfterKill=JSON.parse(readFileSync(path.join(dir,'store.json'),'utf8')) as {jobs:Record<string,{state:string}>};
+ const jobsAfterKill=Object.values(diskAfterKill.jobs);
+ assert.equal(jobsAfterKill.length,1);
+ assert.equal(jobsAfterKill[0]!.state,'in_flight');
+ // Stale lock file from SIGKILL'd child is still present on disk before restart.
+ assert.equal(existsSync(path.join(dir,'store.json.lock')),true);
+
+ // True restart: fresh executor instance recovers stale lock and holds for reconciliation.
+ let restartCalls=0;
+ const restarted=createSystemAuditExecutor(async()=>{
+  restartCalls++;
+  const cur=Number(readFileSync(effectFile,'utf8'));
+  writeFileSync(effectFile,String(cur+1),'utf8');
+  return makeBackendResponse('SA-'+'b'.repeat(32));
+ },{storeDir:dir,trustedIssuers:TRUSTED_ISSUERS});
+
+ await assert.rejects(
+  restarted(auth,{...baseReport,idempotency_key:'idem-real-sigkill',approval_token:token,connector_options:{budget_cap:0}}),
+  /RECONCILIATION_REQUIRED/
+ );
+ await assert.rejects(
+  restarted(auth,{...baseReport,idempotency_key:'idem-real-sigkill-alt-key',approval_token:token,connector_options:{budget_cap:0}}),
+  /RECONCILIATION_REQUIRED/
+ );
+ assert.equal(restartCalls,0);
+ assert.equal(readFileSync(effectFile,'utf8'),'1');
+ assert.deepEqual(restarted.diskCounts(),{jobs_count:1,idem_keys_count:1,business_keys_count:1,receipts_count:0,audits_count:0});
+}));
+
+test('Gap #2 kaizen: approval valid before in_flight fsync but expired immediately before writer effect rolls back cleanly to 0/0/0/0/0',withTempStore(async dir=>{
+ const baseNow=Math.floor(Date.now()/1000);
+ const storePath=path.join(dir,'store.json');
+ const token=makeApproval({now:baseNow,ttl_seconds:30});
+ let writerCalls=0;
+
+ const run=createSystemAuditExecutor(async()=>{
+  writerCalls++;
+  return makeBackendResponse();
+ },{
+  storeDir:dir,
+  trustedIssuers:TRUSTED_ISSUERS,
+  now:()=>{
+   // Valid before lock and before in_flight intent fsync.
+   // As soon as store.json exists (in_flight fsync'd to disk!), advance clock past expiry.
+   if(existsSync(storePath))return baseNow+60;
+   return baseNow;
+  }
+ });
+
+ await assert.rejects(
+  run(auth,{...baseReport,idempotency_key:'idem-post-inflight-expire',approval_token:token,connector_options:{budget_cap:0}}),
+  /APPROVAL_EXPIRED/
+ );
+ assert.equal(writerCalls,0);
+ assert.deepEqual(run.diskCounts(),{jobs_count:0,idem_keys_count:0,business_keys_count:0,receipts_count:0,audits_count:0});
+}));
+
+test('Gap #2 kaizen: approval valid through immediate pre-effect guard executes exactly 1 effect and 1 receipt',withTempStore(async dir=>{
+ const baseNow=Math.floor(Date.now()/1000);
+ const storePath=path.join(dir,'store.json');
+ const token=makeApproval({now:baseNow,ttl_seconds:30});
+ let writerCalls=0;
+ let guardChecked=false;
+
+ const run=createSystemAuditExecutor(async(_subject,_request,_actor,beforeEffectGuard)=>{
+  if(beforeEffectGuard){beforeEffectGuard();guardChecked=true;}
+  writerCalls++;
+  return makeBackendResponse();
+ },{
+  storeDir:dir,
+  trustedIssuers:TRUSTED_ISSUERS,
+  now:()=>existsSync(storePath)?baseNow+20:baseNow
+ });
+
+ const out=await run(auth,{...baseReport,idempotency_key:'idem-post-inflight-valid',approval_token:token,connector_options:{budget_cap:0}});
+ assert.equal(guardChecked,true);
  assert.equal(out.replayed,false);
  assert.equal(writerCalls,1);
  assert.deepEqual(run.diskCounts(),{jobs_count:1,idem_keys_count:1,business_keys_count:1,receipts_count:1,audits_count:1});

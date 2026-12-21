@@ -29,3 +29,11 @@
 - Build/tests on `vernon-MS-7E24` (`Node v24.22.3`): `npm run build` EXIT 0 (`PUBLIC_DIST_CLEAN=PASS`, `PUBLIC_DIST_TEST_PARITY=PASS`, `31` test files); `dist/tests/system-audit.test.js` 12/12 PASS (`250.396682ms`); `dist/tests/*.test.js` 157/157 PASS (`887.25175ms`).
 - SHA256: `src/system-audit.ts` `2098f2ed2908e9bc2f21594df88cb6a1790e5ef180a7d684d2ef5cdcb3b874ce`, `tests/system-audit.test.ts` `a5474e7a3d3b9d664af95a44c457a2abb2f7602f9a0415da51199a4bbe369b6d`.
 - No self-scoring (`SELF_REVIEW != INDEPENDENT_AUDIT`). Ready for Hya re-audit via Kit.
+
+### 2026-12-21 — 3rd-Round Kaizen: Real `SIGKILL` Stale-Lock Recovery & Post-`in_flight` Pre-Effect Guard (`GLOW-WEB-HOST` `sandbox`, base `00b77031bea520b0f90fc76b736cae71cc7012d9`)
+- Gap #1: `withLock` records owner PID and reclaims stale locks on `ESRCH`; added real OS `spawn` + `process.kill(pid, 'SIGKILL')` test proving `signal === 'SIGKILL'`, `effect.count === '1'`, stale lock recovered on restart, resend (same & alt key) returns `RECONCILIATION_REQUIRED`, `restartCalls === 0`, disk `1/1/1/0/0`.
+- Gap #2: Canonical `assertAuthorizedAt()` checked before `in_flight` persist AND immediately after `in_flight` `fsync` before entering `write(...)` (plus optional `beforeEffectGuard`); post-`in_flight` / pre-effect failure atomically rolls back to `0/0/0/0/0` (0 fake `in_flight`); post-entry writer failures never roll back.
+- `src/server.ts` untouched; `main` untouched (`df3ae5fb56abffff904aff95c2a113090a8d573f`).
+- Build/tests on `vernon-MS-7E24` (`Node v24.22.3`): `npm run build` EXIT 0 (`31` test files); `dist/tests/system-audit.test.js` 15/15 PASS (`419.427487ms`); `dist/tests/*.test.js` 160/160 PASS (`1005.192279ms`).
+- SHA256: `src/system-audit.ts` `9caf267ab9584b3238b70c1b103fe0be5872415bc62b60d1aa3e2ac41a84e8ab`, `tests/system-audit.test.ts` `6d915a6f4735ed5edccc03ca7f84cabb86f7212101a8d4dc4e1acdac44ac1ee3`.
+- No self-scoring (`SELF_REVIEW != INDEPENDENT_AUDIT`). Ready for Hya re-audit via Kit.

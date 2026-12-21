@@ -87,3 +87,34 @@ node --test dist/tests/*.test.js              # EXIT_FULL_TEST=0 (153/153 PASS, 
 
 ### Audit Status
 - **NO self-scoring** (`SELF_REVIEW != INDEPENDENT_AUDIT`). Ready for Hya re-audit via Kit.
+
+
+## 3rd-Round Root-Cause Kaizen (base `00b77031bea520b0f90fc76b736cae71cc7012d9`)
+
+### Scope
+- Modified: `src/system-audit.ts`, `tests/system-audit.test.ts`, `experiments/schema13-system-audit/REPORT.md`, `LOGBOOK.md`.
+- Untouched: `src/server.ts`, `main` (`df3ae5fb56abffff904aff95c2a113090a8d573f`), local `/glow/platform/GLOW-WEB-HOST`.
+- Zero live production calls, zero customer data, zero credit spend.
+
+### Root-Cause Kaizen Fixes (Closing Both Defect Classes Completely)
+1. **Gap #1 — Real OS `SIGKILL` crash after 1 writer effect & before receipt commit + stale lock recovery**:
+   - `SystemAuditReceiptStore.withLock` now persists `{ pid: process.pid, created_at: Date.now() }` into `store.json.lock` (`fsync`), and on `EEXIST` inspects whether the lock owner PID is confirmed dead (`ESRCH` via `process.kill(pid, 0)`) to reclaim stale locks left behind by `SIGKILL` before retrying.
+   - Added real subprocess `SIGKILL` test via `child_process.spawn` running `dist/src/system-audit.js`: child acquires lock, persists durable `in_flight` intent, writes real disk effect marker `effect.count = 1`, and executes `process.kill(process.pid, 'SIGKILL')` before `commit(receipt)`. Parent asserts `signal === 'SIGKILL'`, `effect.count === '1'`, `state === 'in_flight'`, `store.json.lock` present, then opens a fresh executor (recovering the stale lock) and resends with both the same and an alternate `idempotency_key`: both throw `RECONCILIATION_REQUIRED`, `restartCalls === 0`, `effect.count` remains `'1'`, disk `1/1/1/0/0`.
+2. **Gap #2 — Canonical `assertAuthorizedAt()` guard before `in_flight` sync AND immediately after `in_flight` `fsync` (pre-effect) with clean rollback when 0 effect occurred**:
+   - Extracted single canonical `assertAuthorizedAt()` inside `execute` evaluating fresh `nowFn()`, `evidenceAdmissionActor(auth, ts)`, and `verifySystemAuditApproval({ ..., nowSec: ts })`.
+   - Called before persisting `in_flight` intent (0 disk writes on failure), **and called again immediately after `in_flight` `fsync` completes and right before entering `write(...)`**.
+   - If the post-`in_flight`-sync / immediate pre-effect guard fails (guaranteed 0 writer effect occurred), atomically roll back `store.json` to pre-intent `state` (removing un-dispatched `job`, `idem_key`, and `business_key`) and throw `APPROVAL_EXPIRED`, leaving **`0/0/0/0/0`** on disk (no fake `in_flight` record).
+   - Added optional backwards-compatible 4th argument `beforeEffectGuard?: () => void` to `Write` so writers can invoke the same guard right before their side-effect syscall.
+   - Once `write(...)` is entered, **never** roll back on error/timeout/crash — always preserve `in_flight` / `pending_reconcile` for reconciliation.
+
+### Measured Build & Test Results (`vernon-MS-7E24`, `Linux 7.0.0-48-generic`, `Node v24.22.3`, `npm 11.19.1`)
+- `npm run build`: **EXIT_BUILD=0** (`PUBLIC_DIST_CLEAN=PASS`, `PUBLIC_DIST_TEST_PARITY=PASS`, `PUBLIC_SOURCE_TEST_FILE_COUNT=31`).
+- `node --test dist/tests/system-audit.test.js`: **15/15 PASS** (`0` fail, `419.427487ms`, **EXIT_SYSTEM_AUDIT_TEST=0**).
+- `node --test dist/tests/*.test.js`: **160/160 PASS** (`0` fail, `1005.192279ms`, **EXIT_FULL_TEST=0**).
+
+### Verified File SHA256s
+- `src/system-audit.ts`: `9caf267ab9584b3238b70c1b103fe0be5872415bc62b60d1aa3e2ac41a84e8ab`
+- `tests/system-audit.test.ts`: `6d915a6f4735ed5edccc03ca7f84cabb86f7212101a8d4dc4e1acdac44ac1ee3`
+
+### Audit Status
+- **NO self-scoring** (`SELF_REVIEW != INDEPENDENT_AUDIT`). Ready for Hya re-audit via Kit.
