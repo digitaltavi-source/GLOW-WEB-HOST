@@ -1,7 +1,8 @@
 import {createHash,createHmac,randomBytes,timingSafeEqual} from 'node:crypto';
-import {closeSync,existsSync,fsyncSync,mkdirSync,openSync,readFileSync,renameSync,unlinkSync,writeFileSync} from 'node:fs';
+import {mkdirSync,statSync} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import {DatabaseSync} from 'node:sqlite';
 import * as z from 'zod/v4';
 import {evidenceAdmissionActor} from './evidence-admission.js';
 import type {AcceptanceAuth} from './phase-acceptance.js';
@@ -10,6 +11,7 @@ import type {WebRequestType,WebResponseType} from './contracts.js';
 export const SYSTEM_AUDIT_SCHEMA_VERSION='1.3' as const;
 export const SYSTEM_AUDIT_OPERATION='glow_report_system_audit' as const;
 export const SYSTEM_AUDIT_FINDING_VERIFICATION='REPORTER_SUPPLIED' as const;
+export const SYSTEM_AUDIT_BUSY_TIMEOUT_MS=2000 as const;
 
 const Text=(max:number)=>z.string().trim().min(1).max(max);
 const Finding=z.object({
@@ -88,6 +90,7 @@ export interface SystemAuditApprovalPayload{
  issuer:string;
  actor_id:string;
  operation:string;
+ scope?:string;
  snapshot_hash:string;
  budget_cap:number;
  issued_at:number;
@@ -100,7 +103,7 @@ export interface SystemAuditReceipt{
  tool:'glow_report_system_audit';
  job_id:string;
  request_id:string;
- audit_id:string|null;
+ audit_id:string;
  idempotency_key:string;
  business_key:string;
  snapshot_hash:string;
@@ -116,42 +119,29 @@ export interface SystemAuditReceipt{
  charges:0;
  credits_used:0;
  finding_verification:'REPORTER_SUPPLIED';
+ storage_engine:'sqlite';
+ transaction_mode:'BEGIN_IMMEDIATE';
  network_isolation:{status:'unmeasured';verified:false;measured_in_this_run:false};
  backend_response:WebResponseType;
  committed_at:number;
 }
 
-interface StoredJob{
- schema_version:'1.3';
- tool:'glow_report_system_audit';
- job_id:string;
- request_id:string;
- actor_id:string;
- idempotency_key:string;
- business_key:string;
- snapshot_hash:string;
- payload_hash:string;
- state:'in_flight'|'pending_reconcile'|'delivered'|'reconciliation_required';
- receipt_ref:string|null;
- audit_id:string|null;
- pending_reason?:string|null;
- created_at:number;
- updated_at?:number;
-}
-
-interface StoreState{
- schema_version:'1.3';
- jobs:Record<string,StoredJob>;
- idem_keys:Record<string,string>;
- business_keys:Record<string,string>;
- receipts:Record<string,SystemAuditReceipt>;
- audit_to_receipt:Record<string,string>;
+export interface SystemAuditExecutorHooks{
+ beforeBeginImmediate?:()=>void;
+ beforeWriteStatement?:()=>void;
+ beforeCommit?:()=>void;
+ afterCommitBeforeResponse?:()=>void;
 }
 
 export interface SystemAuditExecutorOptions{
  storeDir?:string;
+ dbPath?:string;
  trustedIssuers?:Record<string,string>;
- now?:()=>number;
+ busyTimeoutMs?:number;
+ /** Production/default always uses SQLite native unixepoch('now'). Test-only override for deterministic boundary checks. */
+ testNowSeconds?:()=>number;
+ /** Test-only lifecycle hooks for crash/expiry/concurrency verification on real OS processes. */
+ hooks?:SystemAuditExecutorHooks;
 }
 
 export interface SystemAuditEnvelope{
@@ -222,6 +212,10 @@ function deterministicUuid(seed:string):string{
  return `${h.slice(0,8)}-${h.slice(8,12)}-4${h.slice(13,16)}-a${h.slice(17,20)}-${h.slice(20,32)}`;
 }
 
+function deterministicAuditId(jobId:string):string{
+ return `SA-${sha256Hex('audit:'+jobId).slice(0,32)}`;
+}
+
 function validateBudgetCapStrict(raw:unknown):0{
  if(typeof raw!=='number'||!Number.isInteger(raw)||raw!==0){
   throw Error('INVALID_BUDGET_CAP');
@@ -238,6 +232,7 @@ export function issueSystemAuditApproval(params:{
  secret:string;
  actor_id:string;
  operation?:string;
+ scope?:string;
  snapshot_hash:string;
  budget_cap?:unknown;
  ttl_seconds?:number;
@@ -251,6 +246,7 @@ export function issueSystemAuditApproval(params:{
   issuer:params.issuer,
   actor_id:params.actor_id,
   operation:params.operation??SYSTEM_AUDIT_OPERATION,
+  ...(params.scope!==undefined?{scope:params.scope}:{}),
   snapshot_hash:params.snapshot_hash,
   budget_cap:(params.budget_cap===undefined?0:params.budget_cap) as number,
   issued_at:nowSec,
@@ -267,6 +263,7 @@ export function verifySystemAuditApproval(params:{
  trustedIssuers:Record<string,string>;
  expectedActorId:string;
  expectedOperation:string;
+ expectedScope?:string;
  expectedSnapshotHash:string;
  nowSec:number;
 }):SystemAuditApprovalPayload{
@@ -294,10 +291,14 @@ export function verifySystemAuditApproval(params:{
 
  if(p.version!==SYSTEM_AUDIT_SCHEMA_VERSION)throw Error('APPROVAL_VERSION_MISMATCH');
  if(p.operation!==params.expectedOperation)throw Error('APPROVAL_OPERATION_MISMATCH');
+ if(p.scope!==undefined&&params.expectedScope!==undefined&&p.scope!==params.expectedScope){
+  throw Error('APPROVAL_SCOPE_MISMATCH');
+ }
  if(p.actor_id!==params.expectedActorId)throw Error('APPROVAL_ACTOR_MISMATCH');
  if(p.snapshot_hash!==params.expectedSnapshotHash)throw Error('APPROVAL_SNAPSHOT_MISMATCH');
  validateBudgetCapStrict(p.budget_cap);
- if(typeof p.expires_at!=='number'||!Number.isInteger(p.expires_at)||p.expires_at<=params.nowSec){
+ // Strict inequality: store_now >= expires_at (including exact equality ==) is EXPIRED.
+ if(typeof p.expires_at!=='number'||!Number.isInteger(p.expires_at)||params.nowSec>=p.expires_at){
   throw Error('APPROVAL_EXPIRED');
  }
  if(typeof p.nonce!=='string'||!p.nonce)throw Error('APPROVAL_MALFORMED');
@@ -329,122 +330,48 @@ function defaultTrustedIssuers():Record<string,string>{
  return {};
 }
 
-function fsyncDir(dir:string):void{
- try{
-  const fd=openSync(dir,'r');
-  try{fsyncSync(fd);}finally{closeSync(fd);}
- }catch{
-  // ignore if platform disallows directory fsync
- }
+function isBusyError(err:unknown):boolean{
+ const msg=(err instanceof Error?err.message:String(err)).toLowerCase();
+ return msg.includes('database is locked')||msg.includes('sqlite_busy')||msg.includes('busy')||msg.includes('database table is locked');
 }
 
-function atomicWriteJson(filePath:string,value:unknown):void{
- const dir=path.dirname(filePath);
- mkdirSync(dir,{recursive:true});
- const tmp=path.join(dir,`.${path.basename(filePath)}.${process.pid}.${randomBytes(6).toString('hex')}.partial`);
- const bytes=Buffer.from(JSON.stringify(value,null,2)+'\n','utf8');
- const fd=openSync(tmp,'wx',0o600);
- try{
-  writeFileSync(fd,bytes);
-  fsyncSync(fd);
- }finally{
-  closeSync(fd);
- }
- renameSync(tmp,filePath);
- fsyncDir(dir);
+function isCorruptOrUnreadableError(err:unknown):boolean{
+ const msg=(err instanceof Error?err.message:String(err)).toLowerCase();
+ return (
+  msg.includes('file is not a database')||
+  msg.includes('database disk image is malformed')||
+  msg.includes('sqlite_corrupt')||
+  msg.includes('sqlite_notadb')||
+  msg.includes('unable to open database')||
+  msg.includes('eacces')||
+  msg.includes('eperm')||
+  msg.includes('malformed')||
+  msg.includes('corrupt')
+ );
 }
 
-function emptyStore():StoreState{
- return {
-  schema_version:SYSTEM_AUDIT_SCHEMA_VERSION,
-  jobs:{},
-  idem_keys:{},
-  business_keys:{},
-  receipts:{},
-  audit_to_receipt:{}
- };
-}
-
-class SystemAuditReceiptStore{
- readonly dir:string;
- readonly storePath:string;
- readonly lockPath:string;
-
- constructor(dir:string){
-  this.dir=dir;
-  this.storePath=path.join(dir,'store.json');
-  this.lockPath=path.join(dir,'store.json.lock');
+function mapSqliteError(err:unknown):Error{
+ if(err instanceof Error){
+  if(
+   err.message==='BUSY'||
+   err.message==='RECONCILIATION_REQUIRED'||
+   err.message==='IDEMPOTENCY_CONFLICT'||
+   err.message==='BUSINESS_KEY_CONFLICT'||
+   err.message==='INVALID_BUDGET_CAP'||
+   err.message==='RECEIPT_NOT_FOUND'||
+   err.message==='RECEIPT_FORBIDDEN'||
+   err.message.startsWith('APPROVAL_')
+  )return err;
  }
-
- read():StoreState{
-  if(!existsSync(this.storePath))return emptyStore();
-  return JSON.parse(readFileSync(this.storePath,'utf8')) as StoreState;
+ if(isBusyError(err))return Error('BUSY');
+ if(isCorruptOrUnreadableError(err))return Error('RECONCILIATION_REQUIRED');
+ const msg=err instanceof Error?err.message:String(err);
+ if(msg.includes('UNIQUE constraint failed')){
+  if(msg.includes('idempotency_key'))return Error('IDEMPOTENCY_CONFLICT');
+  if(msg.includes('business_key'))return Error('BUSINESS_KEY_CONFLICT');
+  return Error('RECONCILIATION_REQUIRED');
  }
-
- diskCounts(){
-  const d=this.read();
-  return {
-   jobs_count:Object.keys(d.jobs).length,
-   idem_keys_count:Object.keys(d.idem_keys).length,
-   business_keys_count:Object.keys(d.business_keys).length,
-   receipts_count:Object.keys(d.receipts).length,
-   audits_count:Object.keys(d.audit_to_receipt).length
-  };
- }
-
- async withLock<T>(fn:(state:StoreState,commit:(next:StoreState)=>void)=>Promise<T>):Promise<T>{
-  mkdirSync(this.dir,{recursive:true});
-  const deadline=Date.now()+5000;
-  let fd:number|null=null;
-  const tryReclaimStaleLock=():boolean=>{
-   try{
-    const raw=readFileSync(this.lockPath,'utf8').trim();
-    if(!raw)return false;
-    const parsed=JSON.parse(raw) as {pid?:unknown};
-    const pid=typeof parsed?.pid==='number'&&Number.isInteger(parsed.pid)&&parsed.pid>0?parsed.pid:null;
-    if(pid===null||pid===process.pid)return false;
-    try{
-     process.kill(pid,0);
-     return false; // Owner PID is alive (or exists with EPERM).
-    }catch(sigErr){
-     if((sigErr as NodeJS.ErrnoException)?.code!=='ESRCH')return false;
-    }
-    unlinkSync(this.lockPath);
-    return true;
-   }catch{
-    return false;
-   }
-  };
-  while(fd===null){
-   try{
-    fd=openSync(this.lockPath,'wx',0o600);
-    writeFileSync(fd,JSON.stringify({pid:process.pid,created_at:Date.now()})+'\n','utf8');
-    fsyncSync(fd);
-   }catch(err){
-    if(fd!==null){
-     try{closeSync(fd);}catch{/* ignore */}
-     try{unlinkSync(this.lockPath);}catch{/* ignore */}
-     fd=null;
-    }
-    const code=(err as NodeJS.ErrnoException)?.code;
-    if(code!=='EEXIST')throw err;
-    if(tryReclaimStaleLock())continue;
-    if(Date.now()>=deadline)throw Error('SYSTEM_AUDIT_LOCK_TIMEOUT');
-    await new Promise(r=>setTimeout(r,10));
-   }
-  }
-  try{
-   let current=this.read();
-   const commit=(next:StoreState)=>{
-    atomicWriteJson(this.storePath,next);
-    current=next;
-   };
-   return await fn(current,commit);
-  }finally{
-   try{closeSync(fd);}catch{/* ignore */}
-   try{unlinkSync(this.lockPath);}catch{/* ignore */}
-  }
- }
+ return Error('RECONCILIATION_REQUIRED');
 }
 
 function splitToolInput(raw:unknown):SystemAuditEnvelope{
@@ -462,17 +389,152 @@ function splitToolInput(raw:unknown):SystemAuditEnvelope{
  return {report:raw};
 }
 
-type Write=(subject:string,request:WebRequestType,actor:ReturnType<typeof evidenceAdmissionActor>,beforeEffectGuard?:()=>void)=>Promise<WebResponseType>;
+const SCHEMA_SQL=`
+CREATE TABLE IF NOT EXISTS audit_records (
+ job_id TEXT PRIMARY KEY,
+ request_id TEXT NOT NULL UNIQUE,
+ audit_id TEXT NOT NULL UNIQUE,
+ actor_id TEXT NOT NULL,
+ operation TEXT NOT NULL,
+ idempotency_key TEXT NOT NULL,
+ business_key TEXT NOT NULL,
+ snapshot_hash TEXT NOT NULL,
+ payload_hash TEXT NOT NULL,
+ report_json TEXT NOT NULL,
+ state TEXT NOT NULL CHECK (state = 'delivered'),
+ created_at INTEGER NOT NULL,
+ UNIQUE (actor_id, operation, idempotency_key),
+ UNIQUE (actor_id, operation, business_key)
+);
+CREATE TABLE IF NOT EXISTS audit_receipts (
+ receipt_ref TEXT PRIMARY KEY,
+ job_id TEXT NOT NULL UNIQUE,
+ audit_id TEXT NOT NULL UNIQUE,
+ actor_id TEXT NOT NULL,
+ operation TEXT NOT NULL,
+ idempotency_key TEXT NOT NULL,
+ business_key TEXT NOT NULL,
+ snapshot_hash TEXT NOT NULL,
+ payload_hash TEXT NOT NULL,
+ receipt_json TEXT NOT NULL,
+ committed_at INTEGER NOT NULL,
+ FOREIGN KEY (job_id) REFERENCES audit_records(job_id) ON DELETE RESTRICT,
+ UNIQUE (actor_id, operation, idempotency_key),
+ UNIQUE (actor_id, operation, business_key)
+);
+`;
 
-export function createSystemAuditExecutor(write:Write,options:SystemAuditExecutorOptions={}){
- const store=new SystemAuditReceiptStore(options.storeDir??defaultStoreDir());
+class SystemAuditSqliteStore{
+ readonly dir:string;
+ readonly dbPath:string;
+ readonly busyTimeoutMs:number;
+ readonly testNowSeconds?:()=>number;
+
+ constructor(params:{dir:string;dbPath:string;busyTimeoutMs:number;testNowSeconds?:()=>number}){
+  this.dir=params.dir;
+  this.dbPath=params.dbPath;
+  this.busyTimeoutMs=params.busyTimeoutMs;
+  this.testNowSeconds=params.testNowSeconds;
+ }
+
+ private clockExpr():string{
+  return this.testNowSeconds?'store_clock_now()':"unixepoch('now')";
+ }
+
+ open(initSchema:boolean):DatabaseSync{
+  try{
+   mkdirSync(this.dir,{recursive:true});
+   try{
+    const st=statSync(this.dbPath);
+    if(!st.isFile())throw Error('RECONCILIATION_REQUIRED');
+   }catch(e){
+    const code=(e as NodeJS.ErrnoException)?.code;
+    if(code!=='ENOENT')throw e;
+   }
+   const db=new DatabaseSync(this.dbPath);
+   try{
+    db.exec(`PRAGMA busy_timeout = ${Math.max(0,Math.floor(this.busyTimeoutMs))};`);
+    if(this.testNowSeconds){
+     const fn=this.testNowSeconds;
+     db.function('store_clock_now',{deterministic:false},()=>Math.floor(fn()));
+    }
+    if(initSchema){
+     db.exec('PRAGMA journal_mode = WAL;');
+     db.exec('PRAGMA synchronous = FULL;');
+     db.exec('PRAGMA foreign_keys = ON;');
+     db.exec(SCHEMA_SQL);
+    }else{
+     db.exec('PRAGMA foreign_keys = ON;');
+    }
+    return db;
+   }catch(inner){
+    try{db.close();}catch{/* ignore */}
+    throw inner;
+   }
+  }catch(err){
+   throw mapSqliteError(err);
+  }
+ }
+
+ storeNow(db:DatabaseSync):number{
+  const row=db.prepare(`SELECT ${this.clockExpr()} AS now_sec`).get() as {now_sec?:unknown}|undefined;
+  const v=row?.now_sec;
+  if(typeof v!=='number'||!Number.isInteger(v))throw Error('RECONCILIATION_REQUIRED');
+  return v;
+ }
+
+ assertConsistentCounts(db:DatabaseSync):{audit_rows:number;receipt_rows:number}{
+  const a=db.prepare('SELECT COUNT(*) AS c FROM audit_records').get() as {c:number};
+  const r=db.prepare('SELECT COUNT(*) AS c FROM audit_receipts').get() as {c:number};
+  if(a.c!==r.c)throw Error('RECONCILIATION_REQUIRED');
+  return {audit_rows:a.c,receipt_rows:r.c};
+ }
+
+ rowCounts():{audit_rows:number;receipt_rows:number}{
+  const db=this.open(false);
+  try{
+   const a=db.prepare('SELECT COUNT(*) AS c FROM audit_records').get() as {c:number};
+   const r=db.prepare('SELECT COUNT(*) AS c FROM audit_receipts').get() as {c:number};
+   return {audit_rows:Number(a.c),receipt_rows:Number(r.c)};
+  }catch(err){
+   if(String(err).includes('no such table'))return {audit_rows:0,receipt_rows:0};
+   throw mapSqliteError(err);
+  }finally{
+   try{db.close();}catch{/* ignore */}
+  }
+ }
+
+ diskCounts(){
+  const {audit_rows,receipt_rows}=this.rowCounts();
+  return {
+   jobs_count:audit_rows,
+   idem_keys_count:audit_rows,
+   business_keys_count:audit_rows,
+   receipts_count:receipt_rows,
+   audits_count:audit_rows
+  };
+ }
+
+ getClockExpr():string{
+  return this.clockExpr();
+ }
+}
+
+type Write=(subject:string,request:WebRequestType,actor:ReturnType<typeof evidenceAdmissionActor>)=>Promise<WebResponseType>;
+
+export function createSystemAuditExecutor(_write:Write,options:SystemAuditExecutorOptions={}){
+ const dir=options.storeDir??defaultStoreDir();
+ const dbPath=options.dbPath??path.join(dir,'system-audit.sqlite');
+ const store=new SystemAuditSqliteStore({
+  dir,
+  dbPath,
+  busyTimeoutMs:options.busyTimeoutMs??SYSTEM_AUDIT_BUSY_TIMEOUT_MS,
+  testNowSeconds:options.testNowSeconds
+ });
  const getIssuers=()=>options.trustedIssuers??defaultTrustedIssuers();
- const nowFn=options.now??(()=>Math.floor(Date.now()/1000));
- let inFlight=0;
+ const hooks=options.hooks;
 
  const execute=async(auth:AcceptanceAuth|undefined,raw:unknown):Promise<WebResponseType&{schema13_receipt:SystemAuditReceipt;replayed:boolean}>=>{
-  const nowSec=nowFn();
-  const identity=evidenceAdmissionActor(auth,nowSec);
   const env=splitToolInput(raw);
   const report=SystemAuditSchema.parse(env.report);
 
@@ -490,7 +552,7 @@ export function createSystemAuditExecutor(write:Write,options:SystemAuditExecuto
   for(const k of Object.keys(rawOpts)){
    if(!allowedOptKeys.has(k))throw Error('UNKNOWN_CONNECTOR_OPTION');
   }
-  // Strict budget_cap === int(0) check BEFORE touching locks or disk.
+  // Strict budget_cap === int(0) check BEFORE touching SQLite.
   const budgetCap=validateBudgetCapStrict(rawOpts.budget_cap===undefined?0:rawOpts.budget_cap);
   const effectful={
    budget_cap:budgetCap,
@@ -499,242 +561,223 @@ export function createSystemAuditExecutor(write:Write,options:SystemAuditExecuto
   };
   if(rawOpts.metadata!==undefined)ConnectorMetadataSchema.parse(rawOpts.metadata);
 
+  // Preliminary auth check (never trusts stale clock for commit; re-checked inside BEGIN IMMEDIATE against SQLite clock).
+  const initialNow=options.testNowSeconds?Math.floor(options.testNowSeconds()):Math.floor(Date.now()/1000);
+  const initialIdentity=evidenceAdmissionActor(auth,initialNow);
   const snapshotHash=computeSystemAuditSnapshotHash(report);
-  const businessKey=computeBusinessKey(identity.actor_id,report);
-  const payloadHash=computePayloadHash(identity.actor_id,report,effectful);
+  const businessKey=computeBusinessKey(initialIdentity.actor_id,report);
+  const payloadHash=computePayloadHash(initialIdentity.actor_id,report,effectful);
 
-  if(inFlight>=4)throw Error('SYSTEM_AUDIT_BACKPRESSURE');
-  inFlight++;
+  let db:DatabaseSync|null=null;
+  let inTx=false;
   try{
-   return await store.withLock(async(state,commit)=>{
-    // P1-01: Check existing durable records FIRST so replay/reconciliation works even after approval expiry.
-    const existingJobId=state.idem_keys[idempotencyKey];
-    if(existingJobId){
-     const existingJob=state.jobs[existingJobId];
-     if(!existingJob)throw Error('RECONCILIATION_REQUIRED');
-     if(existingJob.payload_hash!==payloadHash||existingJob.actor_id!==identity.actor_id){
-      throw Error('IDEMPOTENCY_CONFLICT');
-     }
-     if(existingJob.state==='delivered'&&existingJob.receipt_ref){
-      const receipt=state.receipts[existingJob.receipt_ref];
-      if(!receipt||receipt.receipt_hash!==existingJob.receipt_ref)throw Error('RECONCILIATION_REQUIRED');
-      return {...receipt.backend_response,schema13_receipt:receipt,replayed:true};
-     }
+   db=store.open(true);
+   hooks?.beforeBeginImmediate?.();
+   db.exec('BEGIN IMMEDIATE;');
+   inTx=true;
+
+   // Verify DB consistency inside write lock before any decision.
+   store.assertConsistentCounts(db);
+
+   // Step 1: Check existing durable records FIRST so replay/reconciliation works even after approval expiry.
+   const existingByIdem=db.prepare(`
+    SELECT a.job_id,a.payload_hash,a.actor_id,r.receipt_ref,r.receipt_json
+    FROM audit_records a
+    LEFT JOIN audit_receipts r ON r.job_id = a.job_id
+    WHERE a.actor_id = ? AND a.operation = ? AND a.idempotency_key = ?
+   `).get(initialIdentity.actor_id,SYSTEM_AUDIT_OPERATION,idempotencyKey) as {
+    job_id:string;payload_hash:string;actor_id:string;receipt_ref:string|null;receipt_json:string|null;
+   }|undefined;
+
+   if(existingByIdem){
+    if(existingByIdem.payload_hash!==payloadHash||existingByIdem.actor_id!==initialIdentity.actor_id){
+     throw Error('IDEMPOTENCY_CONFLICT');
+    }
+    if(!existingByIdem.receipt_ref||!existingByIdem.receipt_json){
      throw Error('RECONCILIATION_REQUIRED');
     }
-
-    const existingBizJobId=state.business_keys[businessKey];
-    if(existingBizJobId){
-     const bizJob=state.jobs[existingBizJobId];
-     if(!bizJob||bizJob.state!=='delivered'){
-      throw Error('RECONCILIATION_REQUIRED');
-     }
-     throw Error('BUSINESS_KEY_CONFLICT');
-    }
-
-    // Canonical authorization guard (Gap #2 kaizen): evaluates fresh clock, OAuth actor,
-    // and scoped HMAC approval (operation, actor, snapshot_hash, strict budget_cap===0, expires_at).
-    const assertAuthorizedAt=()=>{
-     const ts=nowFn();
-     const verifiedActor=evidenceAdmissionActor(auth,ts);
-     const verifiedApproval=verifySystemAuditApproval({
-      token:env.approval_token,
-      trustedIssuers:getIssuers(),
-      expectedActorId:verifiedActor.actor_id,
-      expectedOperation:SYSTEM_AUDIT_OPERATION,
-      expectedSnapshotHash:snapshotHash,
-      nowSec:ts
-     });
-     return {ts,verifiedActor,verifiedApproval};
-    };
-
-    // Check #1: Before persisting in_flight intent (failure leaves 0 disk changes).
-    const preIntent=assertAuthorizedAt();
-
-    const jobId=`job-${sha256Hex(idempotencyKey+':'+payloadHash).slice(0,12)}`;
-    const requestId=deterministicUuid(jobId);
-
-    // Invariant #1: Persist atomic durable in_flight intent on disk BEFORE invoking writer.
-    // If the process stops (incl. SIGKILL) or response is lost after writer executes and before
-    // receipt commit, any resend/restart sees this record and holds for reconciliation.
-    const inFlightJob:StoredJob={
-     schema_version:SYSTEM_AUDIT_SCHEMA_VERSION,
-     tool:SYSTEM_AUDIT_OPERATION,
-     job_id:jobId,
-     request_id:requestId,
-     actor_id:preIntent.verifiedActor.actor_id,
-     idempotency_key:idempotencyKey,
-     business_key:businessKey,
-     snapshot_hash:snapshotHash,
-     payload_hash:payloadHash,
-     state:'in_flight',
-     receipt_ref:null,
-     audit_id:null,
-     pending_reason:'writer_dispatch_in_flight',
-     created_at:preIntent.ts,
-     updated_at:preIntent.ts
-    };
-    const inFlightState:StoreState={
-     schema_version:SYSTEM_AUDIT_SCHEMA_VERSION,
-     jobs:{...state.jobs,[jobId]:inFlightJob},
-     idem_keys:{...state.idem_keys,[idempotencyKey]:jobId},
-     business_keys:{...state.business_keys,[businessKey]:jobId},
-     receipts:state.receipts,
-     audit_to_receipt:state.audit_to_receipt
-    };
-    commit(inFlightState);
-
-    // Check #2 (Gap #2 kaizen): Re-verify IMMEDIATELY AFTER in_flight fsync completes and
-    // BEFORE entering/invoking the writer. Guaranteed 0 writer effect has occurred if this fails,
-    // so atomically roll back the un-dispatched in_flight intent and leave 0/0/0/0/0 on disk.
-    let preEffect:{ts:number;verifiedActor:ReturnType<typeof evidenceAdmissionActor>;verifiedApproval:SystemAuditApprovalPayload};
-    try{
-     preEffect=assertAuthorizedAt();
-    }catch(preEffectErr){
-     commit(state);
-     throw preEffectErr;
-    }
-
-    const nowAtWritePoint=preEffect.ts;
-    const actorAtWritePoint=preEffect.verifiedActor;
-    const approval=preEffect.verifiedApproval;
-    const actor={...actorAtWritePoint,authority_scopes:['ADMIT_SYSTEM_AUDIT']};
-    const request:WebRequestType={
-     request_id:requestId,
-     operation:'next_factory_control',
-     role:'unspecified',
-     locale:'vi-VN',
-     input:{action:'register_system_audit',args:report}
-    };
-
-    const beforeEffectGuard=()=>{assertAuthorizedAt();};
-    let backendResponse:WebResponseType;
-    try{
-     // Once write(...) is entered, NEVER roll back on error/timeout/crash: always preserve
-     // in_flight / pending_reconcile for reconciliation with 0 duplicate writes.
-     backendResponse=await write(String(auth!.extra!.sub),request,actor,beforeEffectGuard);
-    }catch(writeErr){
-     // Post-intent writer error/timeout/lost-response: NEVER roll back to missing.
-     // Persist pending_reconcile so subsequent calls hold for reconciliation with 0 duplicate effects.
-     const reason=writeErr instanceof Error?writeErr.message:String(writeErr);
-     commit({
-      ...inFlightState,
-      jobs:{
-       ...inFlightState.jobs,
-       [jobId]:{
-        ...inFlightJob,
-        state:'pending_reconcile',
-        pending_reason:`writer_error_or_lost_response:${reason.slice(0,200)}`,
-        updated_at:nowFn()
-       }
-      }
-     });
+    const receipt=JSON.parse(existingByIdem.receipt_json) as SystemAuditReceipt;
+    if(receipt.receipt_hash!==existingByIdem.receipt_ref){
      throw Error('RECONCILIATION_REQUIRED');
     }
+    db.exec('COMMIT;');
+    inTx=false;
+    return {...receipt.backend_response,schema13_receipt:receipt,replayed:true};
+   }
 
-    const payloadObj=(backendResponse.result?.payload??null) as Record<string,unknown>|null;
-    const auditId=typeof payloadObj?.audit_id==='string'?payloadObj.audit_id:null;
+   const existingByBiz=db.prepare(`
+    SELECT job_id FROM audit_records
+    WHERE actor_id = ? AND operation = ? AND business_key = ?
+   `).get(initialIdentity.actor_id,SYSTEM_AUDIT_OPERATION,businessKey) as {job_id:string}|undefined;
+   if(existingByBiz){
+    throw Error('BUSINESS_KEY_CONFLICT');
+   }
 
-    const receiptBody={
-     schema_version:SYSTEM_AUDIT_SCHEMA_VERSION,
-     tool:SYSTEM_AUDIT_OPERATION,
-     job_id:jobId,
-     request_id:requestId,
-     audit_id:auditId,
-     idempotency_key:idempotencyKey,
-     business_key:businessKey,
-     snapshot_hash:snapshotHash,
-     payload_hash:payloadHash,
-     actor_id:actorAtWritePoint.actor_id,
-     approval_issuer:approval.issuer,
-     approval_nonce:approval.nonce,
-     approval_expires_at:approval.expires_at,
-     connector_effectful:effectful,
-     cost:0 as const,
-     charges:0 as const,
-     credits_used:0 as const,
-     finding_verification:SYSTEM_AUDIT_FINDING_VERIFICATION,
-     network_isolation:networkIsolationClaim(),
-     backend_response:backendResponse
-    };
-    const receiptHash=sha256Hex(canonicalize(receiptBody));
-    const receipt:SystemAuditReceipt={
-     ...receiptBody,
-     receipt_ref:receiptHash,
-     receipt_hash:receiptHash,
-     committed_at:nowAtWritePoint
-    };
-
-    const next:StoreState={
-     schema_version:SYSTEM_AUDIT_SCHEMA_VERSION,
-     jobs:{
-      ...inFlightState.jobs,
-      [jobId]:{
-       ...inFlightJob,
-       state:'delivered',
-       receipt_ref:receiptHash,
-       audit_id:auditId,
-       pending_reason:null,
-       updated_at:nowAtWritePoint
-      }
-     },
-     idem_keys:inFlightState.idem_keys,
-     business_keys:inFlightState.business_keys,
-     receipts:{...inFlightState.receipts,[receiptHash]:receipt},
-     audit_to_receipt:auditId?{...inFlightState.audit_to_receipt,[auditId]:receiptHash}:inFlightState.audit_to_receipt
-    };
-    try{
-     commit(next);
-    }catch(commitErr){
-     const reason=commitErr instanceof Error?commitErr.message:String(commitErr);
-     try{
-      commit({
-       ...inFlightState,
-       jobs:{
-        ...inFlightState.jobs,
-        [jobId]:{
-         ...inFlightJob,
-         state:'pending_reconcile',
-         pending_reason:`receipt_commit_failed:${reason.slice(0,200)}`,
-         updated_at:nowFn()
-        }
-       }
-      });
-     }catch{
-      // Durable in_flight record is already persisted on disk; caller must reconcile.
-     }
-     throw Error('RECONCILIATION_REQUIRED');
-    }
-    return {...backendResponse,schema13_receipt:receipt,replayed:false};
+   // Step 2: Re-verify actor & approval against the SQLite store clock INSIDE BEGIN IMMEDIATE.
+   const storeNow=store.storeNow(db);
+   const actorNow=evidenceAdmissionActor(auth,storeNow);
+   const approval=verifySystemAuditApproval({
+    token:env.approval_token,
+    trustedIssuers:getIssuers(),
+    expectedActorId:actorNow.actor_id,
+    expectedOperation:SYSTEM_AUDIT_OPERATION,
+    expectedScope:report.scope,
+    expectedSnapshotHash:snapshotHash,
+    nowSec:storeNow
    });
+
+   hooks?.beforeWriteStatement?.();
+
+   const jobId=`job-${sha256Hex(idempotencyKey+':'+payloadHash).slice(0,12)}`;
+   const requestId=deterministicUuid(jobId);
+   const auditId=deterministicAuditId(jobId);
+   const backendResponse:WebResponseType={
+    request_id:requestId,
+    status:'accepted',
+    exposure:'MODEL_SESSION_PRIVATE',
+    result:{payload:{audit_id:auditId}},
+    public_evidence:[],
+    errors:[]
+   };
+
+   const clockExpr=store.getClockExpr();
+
+   // Step 3: SQL INSERT statement ITSELF enforces expiration against the store clock:
+   // store_now < approval.expires_at (exact equality == is EXPIRED and inserts 0 rows!).
+   const insertAudit=db.prepare(`
+    INSERT INTO audit_records (
+     job_id,request_id,audit_id,actor_id,operation,
+     idempotency_key,business_key,snapshot_hash,payload_hash,
+     report_json,state,created_at
+    )
+    SELECT ?,?,?,?,?,?,?,?,?,?,'delivered',${clockExpr}
+    WHERE ${clockExpr} < ?
+   `).run(
+    jobId,
+    requestId,
+    auditId,
+    actorNow.actor_id,
+    SYSTEM_AUDIT_OPERATION,
+    idempotencyKey,
+    businessKey,
+    snapshotHash,
+    payloadHash,
+    canonicalize(report),
+    approval.expires_at
+   );
+
+   if(Number(insertAudit.changes)!==1){
+    throw Error('APPROVAL_EXPIRED');
+   }
+
+   const committedRow=db.prepare('SELECT created_at FROM audit_records WHERE job_id = ?').get(jobId) as {created_at:number};
+   const receiptBody={
+    schema_version:SYSTEM_AUDIT_SCHEMA_VERSION,
+    tool:SYSTEM_AUDIT_OPERATION,
+    job_id:jobId,
+    request_id:requestId,
+    audit_id:auditId,
+    idempotency_key:idempotencyKey,
+    business_key:businessKey,
+    snapshot_hash:snapshotHash,
+    payload_hash:payloadHash,
+    actor_id:actorNow.actor_id,
+    approval_issuer:approval.issuer,
+    approval_nonce:approval.nonce,
+    approval_expires_at:approval.expires_at,
+    connector_effectful:effectful,
+    cost:0 as const,
+    charges:0 as const,
+    credits_used:0 as const,
+    finding_verification:SYSTEM_AUDIT_FINDING_VERIFICATION,
+    storage_engine:'sqlite' as const,
+    transaction_mode:'BEGIN_IMMEDIATE' as const,
+    network_isolation:networkIsolationClaim(),
+    backend_response:backendResponse
+   };
+   const receiptHash=sha256Hex(canonicalize(receiptBody));
+   const receipt:SystemAuditReceipt={
+    ...receiptBody,
+    receipt_ref:receiptHash,
+    receipt_hash:receiptHash,
+    committed_at:committedRow.created_at
+   };
+
+   // Insert durable receipt in the EXACT SAME transaction as the audit record.
+   const insertReceipt=db.prepare(`
+    INSERT INTO audit_receipts (
+     receipt_ref,job_id,audit_id,actor_id,operation,
+     idempotency_key,business_key,snapshot_hash,payload_hash,
+     receipt_json,committed_at
+    ) VALUES (?,?,?,?,?,?,?,?,?,?,?)
+   `).run(
+    receiptHash,
+    jobId,
+    auditId,
+    actorNow.actor_id,
+    SYSTEM_AUDIT_OPERATION,
+    idempotencyKey,
+    businessKey,
+    snapshotHash,
+    payloadHash,
+    JSON.stringify(receipt),
+    committedRow.created_at
+   );
+   if(Number(insertReceipt.changes)!==1){
+    throw Error('RECONCILIATION_REQUIRED');
+   }
+
+   hooks?.beforeCommit?.();
+   db.exec('COMMIT;');
+   inTx=false;
+
+   hooks?.afterCommitBeforeResponse?.();
+   return {...backendResponse,schema13_receipt:receipt,replayed:false};
+  }catch(err){
+   if(db&&inTx){
+    try{db.exec('ROLLBACK;');}catch{/* ignore */}
+    inTx=false;
+   }
+   throw mapSqliteError(err);
   }finally{
-   inFlight--;
+   if(db){
+    try{db.close();}catch{/* ignore */}
+   }
   }
  };
 
  const lookupReceipt=(auth:AcceptanceAuth|undefined,query:z.infer<typeof GetSystemAuditSchema>):SystemAuditReceipt=>{
-  const identity=evidenceAdmissionActor(auth,nowFn());
+  const nowSec=options.testNowSeconds?Math.floor(options.testNowSeconds()):Math.floor(Date.now()/1000);
+  const identity=evidenceAdmissionActor(auth,nowSec);
   const parsed=GetSystemAuditSchema.parse(query);
-  const state=store.read();
-  let ref:string|undefined;
-  if(parsed.receipt_ref)ref=parsed.receipt_ref;
-  else if(parsed.audit_id)ref=state.audit_to_receipt[parsed.audit_id];
-  else if(parsed.idempotency_key){
-   const jid=state.idem_keys[parsed.idempotency_key];
-   ref=jid?state.jobs[jid]?.receipt_ref??undefined:undefined;
-  }else if(parsed.job_id){
-   ref=state.jobs[parsed.job_id]?.receipt_ref??undefined;
+  const db=store.open(false);
+  try{
+   let row:{receipt_json:string;actor_id:string}|undefined;
+   if(parsed.receipt_ref){
+    row=db.prepare('SELECT receipt_json,actor_id FROM audit_receipts WHERE receipt_ref = ?').get(parsed.receipt_ref) as {receipt_json:string;actor_id:string}|undefined;
+   }else if(parsed.audit_id){
+    row=db.prepare('SELECT receipt_json,actor_id FROM audit_receipts WHERE audit_id = ?').get(parsed.audit_id) as {receipt_json:string;actor_id:string}|undefined;
+   }else if(parsed.idempotency_key){
+    row=db.prepare('SELECT receipt_json,actor_id FROM audit_receipts WHERE operation = ? AND idempotency_key = ?').get(SYSTEM_AUDIT_OPERATION,parsed.idempotency_key) as {receipt_json:string;actor_id:string}|undefined;
+   }else if(parsed.job_id){
+    row=db.prepare('SELECT receipt_json,actor_id FROM audit_receipts WHERE job_id = ?').get(parsed.job_id) as {receipt_json:string;actor_id:string}|undefined;
+   }
+   if(!row)throw Error('RECEIPT_NOT_FOUND');
+   if(row.actor_id!==identity.actor_id)throw Error('RECEIPT_FORBIDDEN');
+   return JSON.parse(row.receipt_json) as SystemAuditReceipt;
+  }catch(err){
+   if(String(err).includes('no such table'))throw Error('RECEIPT_NOT_FOUND');
+   throw mapSqliteError(err);
+  }finally{
+   try{db.close();}catch{/* ignore */}
   }
-  if(!ref)throw Error('RECEIPT_NOT_FOUND');
-  const receipt=state.receipts[ref];
-  if(!receipt)throw Error('RECEIPT_NOT_FOUND');
-  if(receipt.actor_id!==identity.actor_id)throw Error('RECEIPT_FORBIDDEN');
-  return receipt;
  };
 
  return Object.assign(execute,{
   lookupReceipt,
+  rowCounts:()=>store.rowCounts(),
   diskCounts:()=>store.diskCounts(),
-  storeDir:store.dir
+  storeDir:store.dir,
+  dbPath:store.dbPath
  });
 }

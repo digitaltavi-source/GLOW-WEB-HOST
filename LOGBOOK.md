@@ -37,3 +37,12 @@
 - Build/tests on `vernon-MS-7E24` (`Node v24.22.3`): `npm run build` EXIT 0 (`31` test files); `dist/tests/system-audit.test.js` 15/15 PASS (`419.427487ms`); `dist/tests/*.test.js` 160/160 PASS (`1005.192279ms`).
 - SHA256: `src/system-audit.ts` `9caf267ab9584b3238b70c1b103fe0be5872415bc62b60d1aa3e2ac41a84e8ab`, `tests/system-audit.test.ts` `6d915a6f4735ed5edccc03ca7f84cabb86f7212101a8d4dc4e1acdac44ac1ee3`.
 - No self-scoring (`SELF_REVIEW != INDEPENDENT_AUDIT`). Ready for Hya re-audit via Kit.
+
+### 2026-12-21 — `MCP-V2-KAIZEN-02`: Single SQLite Source of Truth (`GLOW-WEB-HOST` `sandbox`, base `f293b04a3cfb0cbad6c1a1a3520410fefbe42817`)
+- Replaced JSON store + PID stale-lock reclamation with built-in Node v24 `node:sqlite` (`DatabaseSync`, SQLite `3.54.1`) single source of truth (`audit_records` + `audit_receipts`) inside one `BEGIN IMMEDIATE` transaction (`PRAGMA busy_timeout = 2000`, `BUSY` timeout, `UNIQUE` constraints, no fallback write path).
+- Corrupt/unreadable/inconsistent DB returns `RECONCILIATION_REQUIRED` with zero lock deletion, zero legacy JSON import, zero external writer calls.
+- SQL `INSERT ... SELECT ... WHERE <store_now> < ?` enforces strict expiration (`==` is EXPIRED `0/0`) using SQLite native `unixepoch('now')` (test-only `store_clock_now()` override for boundary tests).
+- Build/tests on `vernon-MS-7E24`: `npm run build` EXIT 0 (`31` test files); `dist/tests/system-audit.test.js` 12/12 PASS (`2881.028039ms`); `dist/tests/*.test.js` 157/157 PASS (`3684.844224ms`).
+- `src/server.ts` untouched; `main` untouched (`df3ae5fb56abffff904aff95c2a113090a8d573f`).
+- SHA256: `src/system-audit.ts` `5eaf0627517ed9bdcd6c8feb886c7445522aaa6eea208ec325c9be6fdbb99c1c`, `tests/system-audit.test.ts` `30b3bdd04455441763993c7d714312f20d9fe126634e6cee3392c4e8fba97f2b`.
+- No self-scoring (`SELF_REVIEW != INDEPENDENT_AUDIT`). Ready for Hya re-audit via Kit.

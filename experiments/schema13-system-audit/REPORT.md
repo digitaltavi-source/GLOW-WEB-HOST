@@ -118,3 +118,53 @@ node --test dist/tests/*.test.js              # EXIT_FULL_TEST=0 (153/153 PASS, 
 
 ### Audit Status
 - **NO self-scoring** (`SELF_REVIEW != INDEPENDENT_AUDIT`). Ready for Hya re-audit via Kit.
+
+
+## `MCP-V2-KAIZEN-02` — Single SQLite Source of Truth (base `f293b04a3cfb0cbad6c1a1a3520410fefbe42817`)
+
+### Scope & Environment
+- Node built-in `node:sqlite` (`DatabaseSync`, SQLite `3.54.1`) + native `@types/node/sqlite.d.ts` verified on `vernon-MS-7E24` (`Node v24.22.3`, `npm 11.19.1`). Zero external npm packages added.
+- Modified: `src/system-audit.ts`, `tests/system-audit.test.ts`, `experiments/schema13-system-audit/REPORT.md`, `LOGBOOK.md`.
+- Untouched: `src/server.ts`, `main` (`df3ae5fb56abffff904aff95c2a113090a8d573f`), local `/glow/platform/GLOW-WEB-HOST`.
+- Zero live writes, zero providers, zero customer data, zero credits.
+
+### Architectural Changes
+1. **Removed PID-based lock reclamation completely**: deleted `store.json`, `store.json.lock`, `atomicWriteJson`, `fsyncDir`, `tryReclaimStaleLock`, and `process.kill(pid, 0)`.
+2. **Single SQLite source of truth** (`system-audit.sqlite`, `WAL`, `synchronous=FULL`, `foreign_keys=ON`, `PRAGMA busy_timeout = 2000`):
+   - Writes both `audit_records` AND `audit_receipts` inside **one `BEGIN IMMEDIATE` transaction** (write lock acquired before reading decision state).
+   - Exceeding 2s busy wait returns **`BUSY`** with zero fallback write path.
+   - Database-level `UNIQUE (actor_id, operation, idempotency_key)` and `UNIQUE (actor_id, operation, business_key)` on both tables.
+3. **Unreadable / corrupt / inconsistent DB handling**:
+   - Returns **`RECONCILIATION_REQUIRED`**; never auto-deletes locks, never auto-imports legacy JSON store, never calls an external writer.
+4. **Store-level approval & clock enforcement AT the SQL `INSERT` statement**:
+   - Production default uses SQLite native `unixepoch('now')` (optional `testNowSeconds` registers SQLite function `store_clock_now()` strictly for deterministic boundary tests).
+   - `INSERT INTO audit_records ... SELECT ... WHERE <store_now> < ?` enforces strict inequality: **`store_now == expires_at` is EXPIRED (`0/0`)** with `ROLLBACK`.
+   - Post-expiry `lookupReceipt` succeeds for matching `actor_id` (`0` writes) and throws `RECEIPT_FORBIDDEN` for wrong `actor_id` (`0` writes).
+
+### Measured Build & Test Results (`vernon-MS-7E24`)
+- `npm run build`: **EXIT_BUILD=0** (`PUBLIC_DIST_CLEAN=PASS`, `PUBLIC_DIST_TEST_PARITY=PASS`, `PUBLIC_SOURCE_TEST_FILE_COUNT=31`).
+- `node --test dist/tests/system-audit.test.js`: **12/12 PASS** (`0` fail, `2881.028039ms`, **EXIT_SYSTEM_AUDIT_TEST=0**).
+- `node --test dist/tests/*.test.js`: **157/157 PASS** (`0` fail, `3684.844224ms`, **EXIT_FULL_TEST=0**).
+- Before/after durable SQLite row counts (`audit_rows/receipt_rows`):
+  - `K02-01`: `0/0` → `1/1` (0 external writer calls)
+  - `K02-02`: `0/0` → `1/1` (replay, `IDEMPOTENCY_CONFLICT`, `BUSINESS_KEY_CONFLICT`)
+  - `K02-03`: 2-proc concurrent race `0/0` → `1/1` (identical receipt)
+  - `K02-04`: `SIGKILL` before `COMMIT` `0/0` → `0/0`; 2-proc concurrent recovery → `1/1`
+  - `K02-05`: `SIGKILL` after `COMMIT` before response `0/0` → `1/1`; resend → `1/1` (`replayed: true`)
+  - `K02-06`: Lock wait >2s (`2083ms`) → `BUSY`, `0/0`
+  - `K02-07`: Corrupt SQLite DB → `RECONCILIATION_REQUIRED`, `externalCalls=0`, legacy JSON & sentinel lock untouched
+  - `K02-08`: Wait-expired (`0/0`), SQL-layer expired (`0/0`), exact `now == expires_at` (`0/0`), valid `now < expires_at` (`1/1`)
+  - `K02-09`: 14 reject cases (missing, expired, `==`, untrusted issuer, bad sig, wrong scope/op/actor/hash, `budget_cap != 0`) → `0/0`
+  - `K02-10`: Post-expiry lookup owner=OK, wrongOwner=`RECEIPT_FORBIDDEN`, `1/1`
+  - `K02-11` / `K02-12`: Auth gates `0/0` + schema validation PASS
+
+### Baseline Test Mapping (`15/15` → `12/12`, `160/160` → `157/157`)
+- Removed 3 JSON/PID-lock-specific tests (`in_flight` lost-response, simulated SIGKILL leaving `in_flight` JSON, post-`in_flight` rollback) because `store.json` + PID locks are completely removed per `MCP-V2-KAIZEN-02`.
+- Replaced with stronger SQLite `BEGIN IMMEDIATE` + real 2-process tests (`K02-03`, `K02-04`, `K02-05`, `K02-06`, `K02-07`, `K02-08`).
+
+### Verified File SHA256s
+- `src/system-audit.ts`: `5eaf0627517ed9bdcd6c8feb886c7445522aaa6eea208ec325c9be6fdbb99c1c`
+- `tests/system-audit.test.ts`: `30b3bdd04455441763993c7d714312f20d9fe126634e6cee3392c4e8fba97f2b`
+
+### Audit Status
+- **NO self-scoring** (`SELF_REVIEW != INDEPENDENT_AUDIT`). Ready for Hya re-audit via Kit.
