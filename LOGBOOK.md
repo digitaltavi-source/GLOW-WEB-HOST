@@ -183,3 +183,8 @@
 - **Kit:** chưa có sign-off mới trên `afc1e562`.
 - **Frozen SHA read-only check:** `worker_v21_candidate.py` = `bb6a2316...`, `gateway_v21_candidate.php` = `a7fe3fdc...`, `real_render_config_v21_isolated.json` = `9be8ef74...000f96` (`execution_enabled = false`, 0 drift).
 - **Trạng thái:** `ĐÓNG BĂNG — HOLD phương án B (real_render_invocations = 0, credit = 0)`, docs-only commit, không sửa code/config, không chạm live.
+
+## 2026-12-22 — Ghi Nhận Sign-Off Của Kit Cho Hồ Sơ Đóng Băng Plan B [DOCS-ONLY]
+- Base `sandbox` commit: `d83450027db69e655fd149eaa1bdef5afe1c5709` (`main` untouched at `df3ae5fb56abffff904aff95c2a113090a8d573f`).
+- **Kit (nguyên văn):** đồng ý có điều kiện trên `afc1e562be9512431a371b12a29f1489e8231771` và **sign-off hồ sơ đóng băng Plan B tại commit `d83450027db69e655fd149eaa1bdef5afe1c5709`**. **Kit KHÔNG sign-off mở lại hay thực thi render.**
+- Cập nhật `FACT / OPEN / BLOCKER` trong `GLOW_MORNING_REPORT_20261222_0800.md`: sign-off hồ sơ Plan B đã vào `FACT`; `OPEN` giữ rõ chưa ai sign-off mở lại/thực thi render; giữ nguyên `HOLD phương án B`, `execution_enabled = false`, `real_render_invocations = 0`, `credit = 0`.
