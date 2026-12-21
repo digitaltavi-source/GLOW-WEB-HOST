@@ -142,3 +142,17 @@ Before running the 1 fake 0-credit render job **through the live external Hostin
 - **PHP 8.3.38 lint**: `No syntax errors detected`.
 - **Staging verification (isolated `php-cgi`, `RENDER_DISABLED=1`, `render_invocations=0`)**: **10/10 passed** — 1 allow case (`hk-proposer-01` != `hk-approver-01` != `hk-worker-01`, `JOB-7d4c75028b0ab77e`, `APR-cc0a6ba4eb1e85f6`, `used: true`) + 9 reject cases (missing credential `401`, wrong scope `403`, client ID mismatch `403`, `proposer==approver` `403`, wrong `plan_hash` `403`, expired approval `403`, reused approval `403`, `proposer==worker` `403`, `approver==worker` `403`). Secret check: `CLEAN_ZERO_TOKENS_ZERO_HASHES_ZERO_SECRETS`.
 - **Post-test reconciliation**: `$HOME/.glow-gateway-4locks-state/state.json` SHA-256 unchanged (`9f337662a891c0cc11b29f5df0d98e0c4895c998f7fed336df32cde5fdbb2474`), `JOB-5812f83b45b13c42` receipt SHA-256 unchanged (`c7fa6f89747249c86222c9ce0393a62d778c5d9726d990a0e0ac7b476600332c`), live `/glow-gateway/` untouched (`HTTP 200`, `age_sec=40`), `main` untouched (`df3ae5fb56abffff904aff95c2a113090a8d573f`).
+
+
+---
+
+## 12. V2.1 Sender-Bound `/status`, Replay Isolation & Full Staging Chain (2026-12-21)
+
+> **Status**: `HOLD — chờ Hya kiểm lại` (`SELF_REVIEW != INDEPENDENT_AUDIT`, no self-scoring).
+
+- **Updated PHP source**: `experiments/schema13-system-audit/hau-ky-4locks-sandbox/gateway_4locks_principal_sep.php` (SHA-256: `a7fe3fdcfa495b811058dd8f6c65d6a422b4f4a09592806a6779ca19d775fe15`, byte-identical to deployed `/glow-gateway-4locks/index.php`).
+- **Evidence report**: `experiments/schema13-system-audit/evidence/v2-chain-and-status-auth-proof.md` (SHA-256: `f2c66d0c12ca9d0ee8e29edd2601f631990c6fe1319b8db75beca17b9548f045`).
+- **Staging receipt JSON (secret-clean, `548` B)**: `experiments/schema13-system-audit/evidence/staging-v2-receipt-JOB-7ca6c0fe84bd6b29.json` (SHA-256: `c923e60a7dc75b14ed67b68010275b463179d8b206cd51e9f1dd78b22f21c122`).
+- **Backup & rollback**: `$HOME/backups/glow-gateway-4locks-pre-v21-20261221/` (`index.php` SHA-256 `f75476f807aba6d4a504ce588cffe1b10269fff31070b21c44ac2d5ef78c36c9`, `state.json` `9f337662a891c0cc11b29f5df0d98e0c4895c998f7fed336df32cde5fdbb2474`).
+- **Staging verification**: **14/14 steps passed** (`RENDER_DISABLED=1`, `render_invocations=0`, `CLEAN_ZERO_TOKENS_ZERO_HASHES_ZERO_SECRETS`) — full chain `approve → submit → poll → QC fail (422) → complete stub QC pass → status owner (200) → 5 status rejects (zero leak) → owner replay (200 duplicate=true) → other proposer replay (403 IDEMPOTENCY_OWNER_MISMATCH) → tampered replay (409 IDEMPOTENCY_CONFLICT)`.
+- **Post-test reconciliation**: `JOB-5812f83b45b13c42` state (`9f337662a891c0cc11b29f5df0d98e0c4895c998f7fed336df32cde5fdbb2474`), receipt (`c7fa6f89747249c86222c9ce0393a62d778c5d9726d990a0e0ac7b476600332c`), and `TOTAL_JOBS: 1` untouched; live `/glow-gateway/` untouched (`HTTP 200`, `age_sec=52`); `main` untouched (`df3ae5fb56abffff904aff95c2a113090a8d573f`).

@@ -1,10 +1,8 @@
 <?php
-// GLOW Hau Ky 4-Lock Isolated Candidate Gateway v2 — Server-Side Principal Separation & Strict Approval Binding.
+// GLOW Hau Ky 4-Lock Isolated Candidate Gateway v2.1 —
+// Server-Side 3-Principal Separation, Strict Approval Binding, Sender-Bound /status & Replay Isolation.
 // Sandbox isolated route ONLY (/glow-gateway-4locks/). Never overwrites /glow-gateway/.
-// Locks: (1) allowlist [proj-d8701b44ad06], (2) credit === 0 everywhere,
-// (3) server-authenticated 3 principals (proposer != approver != worker) + strict single-use approval binding,
-// (4) strict QC video PASS gate on /complete (422 QC_GATE_FAILED keeps job CLAIMED).
-// Zero tokens, signatures, secrets, or token hashes persisted in state/audit_log/responses.
+// Zero tokens, signatures, cookies, secrets, or token hashes persisted in state/audit_log/responses.
 declare(strict_types=1);
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
@@ -51,27 +49,45 @@ function with_lock(string $dir, callable $fn) {
     $h = fopen($dir . '/lock', 'c'); flock($h, LOCK_EX);
     try { return $fn(); } finally { flock($h, LOCK_UN); fclose($h); }
 }
+function audit_event(array &$st, string $event, array $meta): void {
+    $st['audit_log'][] = array_merge(['at'=>gmdate('c'),'event'=>$event], $meta);
+}
+function audit_reject_standalone(string $dir, string $file, string $event, array $meta): void {
+    with_lock($dir, function() use ($dir,$file,$event,$meta) {
+        $st = load_state($dir, $file);
+        audit_event($st, $event, $meta);
+        save_state($file, $st);
+    });
+}
 function load_principals(string $f): array {
     if (!is_readable($f)) out(503, ['ok'=>false,'error'=>'PRINCIPALS_NOT_CONFIGURED']);
     $d = json_decode((string)file_get_contents($f), true);
     if (!is_array($d) || !isset($d['principals']) || !is_array($d['principals'])) out(503, ['ok'=>false,'error'=>'PRINCIPALS_CORRUPT']);
     return $d['principals'];
 }
-function auth_principal(string $principalsFile, string $requiredScope, ?string $claimedId = null): array {
+function auth_principal(string $principalsFile, string $requiredScope, ?string $claimedId = null, ?string $stateDir = null, ?string $stateFile = null, ?string $route = null): array {
     $tok = $_SERVER['HTTP_X_GLOW_PRINCIPAL_TOKEN'] ?? '';
-    if (!is_string($tok) || $tok === '') out(401, ['ok'=>false,'error'=>'PRINCIPAL_AUTH_REQUIRED']);
+    if (!is_string($tok) || $tok === '') {
+        if ($stateDir && $stateFile) audit_reject_standalone($stateDir, $stateFile, 'AUTH_REJECTED', ['route'=>$route,'error'=>'PRINCIPAL_AUTH_REQUIRED']);
+        out(401, ['ok'=>false,'error'=>'PRINCIPAL_AUTH_REQUIRED']);
+    }
     $tokHash = hash('sha256', $tok);
     $matched = null;
     foreach (load_principals($principalsFile) as $p) {
         if (!is_array($p) || !is_string($p['token_sha256'] ?? null) || !is_string($p['id'] ?? null)) continue;
         if (hash_equals($p['token_sha256'], $tokHash)) { $matched = $p; break; }
     }
-    if ($matched === null) out(401, ['ok'=>false,'error'=>'PRINCIPAL_AUTH_INVALID']);
+    if ($matched === null) {
+        if ($stateDir && $stateFile) audit_reject_standalone($stateDir, $stateFile, 'AUTH_REJECTED', ['route'=>$route,'error'=>'PRINCIPAL_AUTH_INVALID']);
+        out(401, ['ok'=>false,'error'=>'PRINCIPAL_AUTH_INVALID']);
+    }
     $scopes = is_array($matched['scopes'] ?? null) ? $matched['scopes'] : [];
     if ($claimedId !== null && $claimedId !== $matched['id']) {
-        out(403, ['ok'=>false,'error'=>'PRINCIPAL_ID_MISMATCH','expected_field'=>'principal_id']);
+        if ($stateDir && $stateFile) audit_reject_standalone($stateDir, $stateFile, 'AUTH_REJECTED', ['route'=>$route,'actor_id'=>$matched['id'],'error'=>'PRINCIPAL_ID_MISMATCH']);
+        out(403, ['ok'=>false,'error'=>'PRINCIPAL_ID_MISMATCH']);
     }
     if (!in_array($requiredScope, $scopes, true)) {
+        if ($stateDir && $stateFile) audit_reject_standalone($stateDir, $stateFile, 'AUTH_REJECTED', ['route'=>$route,'actor_id'=>$matched['id'],'error'=>'PRINCIPAL_SCOPE_DENIED','required_scope'=>$requiredScope]);
         out(403, ['ok'=>false,'error'=>'PRINCIPAL_SCOPE_DENIED','required_scope'=>$requiredScope]);
     }
     return [
@@ -80,9 +96,6 @@ function auth_principal(string $principalsFile, string $requiredScope, ?string $
         'scopes' => array_values($scopes),
         'auth_at' => gmdate('c'),
     ];
-}
-function audit_event(array &$st, string $event, array $meta): void {
-    $st['audit_log'][] = array_merge(['at'=>gmdate('c'),'event'=>$event], $meta);
 }
 function check_fields(array $body, array $allowed): void {
     foreach (array_keys($body) as $k) if (!in_array($k, $allowed, true)) out(400, ['ok'=>false,'error'=>'EXTRA_FIELD','field'=>$k]);
@@ -106,13 +119,14 @@ if ($method === 'GET' && ($route === '/health' || $route === '/')) {
         'route' => $prefix,
         'contract_version' => $CONTRACT,
         'factories' => $FACTORIES,
-        'mode' => 'HOSTINGER_4LOCKS_PRINCIPAL_SEP_V2',
+        'mode' => 'HOSTINGER_4LOCKS_PRINCIPAL_SEP_V2_1',
         'credit' => 0,
         'allowlist' => $ALLOWLIST,
         'render_disabled' => $RENDER_DISABLED,
         'locks' => [
             'allowlist'=>true,'zero_credit'=>true,'qc_gate'=>true,
-            'separate_approve'=>true,'server_principal_separation'=>true,'strict_approval_binding'=>true,
+            'separate_approve'=>true,'server_principal_separation'=>true,
+            'strict_approval_binding'=>true,'sender_bound_status'=>true,'replay_owner_isolation'=>true,
         ],
         'secret_configured' => is_readable($SECRET_FILE),
         'principals_configured' => is_readable($PRINCIPALS_FILE),
@@ -131,7 +145,7 @@ if (!is_array($body)) out(400, ['ok'=>false,'error'=>'BAD_JSON']);
 // POST /approve — issues a server-bound, single-use, TTL-limited approval record (approve scope ONLY).
 if ($route === '/approve') {
     $claimedApprover = isset($body['approver_id']) && is_string($body['approver_id']) ? $body['approver_id'] : null;
-    $approver = auth_principal($PRINCIPALS_FILE, 'approve', $claimedApprover);
+    $approver = auth_principal($PRINCIPALS_FILE, 'approve', $claimedApprover, $STATE_DIR, $STATE_FILE, '/approve');
     $pid = $body['project_id'] ?? null;
     $planHash = $body['plan_hash'] ?? null;
     $idemKey = $body['idempotency_key'] ?? null;
@@ -147,6 +161,8 @@ if ($route === '/approve') {
         if ($boundJobId !== null) {
             foreach ($st['jobs'] as $j) {
                 if ($j['job_id'] === $boundJobId && ($j['proposer_id'] ?? null) === $approver['id']) {
+                    audit_event($st, 'APPROVE_REJECTED', ['actor_id'=>$approver['id'],'job_id'=>$boundJobId,'error'=>'SEPARATION_OF_DUTIES_PROPOSER_APPROVER']);
+                    save_state($STATE_FILE, $st);
                     return [403, ['ok'=>false,'error'=>'SEPARATION_OF_DUTIES_PROPOSER_APPROVER']];
                 }
             }
@@ -181,7 +197,7 @@ if ($route === '/submit') {
     $pl = is_array($body['payload'] ?? null) ? $body['payload'] : [];
     $claimedProposer = isset($pl['proposer_id']) && is_string($pl['proposer_id']) ? $pl['proposer_id']
         : (isset($body['proposer_id']) && is_string($body['proposer_id']) ? $body['proposer_id'] : null);
-    $proposer = auth_principal($PRINCIPALS_FILE, 'submit', $claimedProposer);
+    $proposer = auth_principal($PRINCIPALS_FILE, 'submit', $claimedProposer, $STATE_DIR, $STATE_FILE, '/submit');
     $allowedTop = ['factory','step','payload','idempotency_key','credit_ceiling'];
     foreach (array_keys($body) as $k) if (!in_array($k, $allowedTop, true) && $k !== 'proposer_id') out(400, ['ok'=>false,'error'=>'EXTRA_FIELD','field'=>$k]);
     foreach ($allowedTop as $k) if (!array_key_exists($k, $body)) out(400, ['ok'=>false,'error'=>'MISSING_FIELD','field'=>$k]);
@@ -203,7 +219,18 @@ if ($route === '/submit') {
         $st = load_state($STATE_DIR, $STATE_FILE);
         foreach ($st['jobs'] as $j) {
             if ($j['idempotency_key'] === $body['idempotency_key']) {
-                if ($j['body_hash'] !== $bodyHash) return [409, ['ok'=>false,'error'=>'IDEMPOTENCY_CONFLICT']];
+                if (($j['proposer_id'] ?? null) !== $proposer['id']) {
+                    audit_event($st, 'REPLAY_REJECTED', ['actor_id'=>$proposer['id'],'idempotency_key'=>$body['idempotency_key'],'error'=>'IDEMPOTENCY_OWNER_MISMATCH']);
+                    save_state($STATE_FILE, $st);
+                    return [403, ['ok'=>false,'error'=>'IDEMPOTENCY_OWNER_MISMATCH']];
+                }
+                if ($j['body_hash'] !== $bodyHash) {
+                    audit_event($st, 'REPLAY_REJECTED', ['actor_id'=>$proposer['id'],'idempotency_key'=>$body['idempotency_key'],'error'=>'IDEMPOTENCY_CONFLICT']);
+                    save_state($STATE_FILE, $st);
+                    return [409, ['ok'=>false,'error'=>'IDEMPOTENCY_CONFLICT']];
+                }
+                audit_event($st, 'JOB_REPLAYED', ['actor_id'=>$proposer['id'],'job_id'=>$j['job_id'],'idempotency_key'=>$body['idempotency_key']]);
+                save_state($STATE_FILE, $st);
                 return [200, ['ok'=>true,'duplicate'=>true,'job_id'=>$j['job_id'],'status'=>$j['status'],'receipt_seq'=>$j['receipt_seq'],'receipt_hash'=>$j['receipt_hash'],'result'=>$j['result'],'credit'=>0]];
             }
         }
@@ -238,7 +265,7 @@ if ($route === '/submit') {
         }
         $receiptHash = hash('sha256', $st['last_hash'] . $jobId . $bodyHash);
         $safePayload = $pl;
-        unset($safePayload['approval_token']); // never persist raw tokens
+        unset($safePayload['approval_token']);
         $job = [
             'job_id'=>$jobId,'factory'=>$body['factory'],'step'=>$body['step'],'payload'=>$safePayload,
             'idempotency_key'=>$body['idempotency_key'],'body_hash'=>$bodyHash,'status'=>'PENDING',
@@ -262,7 +289,7 @@ if ($route === '/submit') {
 if ($route === '/poll') {
     $claimedWorker = isset($body['worker_id']) && is_string($body['worker_id']) ? $body['worker_id']
         : (isset($body['poller_id']) && is_string($body['poller_id']) ? $body['poller_id'] : null);
-    $worker = auth_principal($PRINCIPALS_FILE, 'worker', $claimedWorker);
+    $worker = auth_principal($PRINCIPALS_FILE, 'worker', $claimedWorker, $STATE_DIR, $STATE_FILE, '/poll');
     check_factory($body['factory'] ?? null, $FACTORIES);
     $res = with_lock($STATE_DIR, function() use ($STATE_DIR,$STATE_FILE,$body,$worker) {
         $st = load_state($STATE_DIR, $STATE_FILE);
@@ -288,7 +315,7 @@ if ($route === '/poll') {
 
 if ($route === '/complete') {
     $claimedWorker = isset($body['worker_id']) && is_string($body['worker_id']) ? $body['worker_id'] : null;
-    $worker = auth_principal($PRINCIPALS_FILE, 'worker', $claimedWorker);
+    $worker = auth_principal($PRINCIPALS_FILE, 'worker', $claimedWorker, $STATE_DIR, $STATE_FILE, '/complete');
     check_fields($body, ['factory','job_id','result']);
     check_factory($body['factory'], $FACTORIES);
     if (!is_string($body['job_id']) || !is_array($body['result'])) out(400, ['ok'=>false,'error'=>'BAD_COMPLETE']);
@@ -317,7 +344,11 @@ if ($route === '/complete') {
                         && is_numeric($qc['ssim'] ?? null) && (float)$qc['ssim'] >= 0.99
                         && is_string($qc['preview_sha256'] ?? null) && (bool)preg_match('/^[a-f0-9]{64}$/', $qc['preview_sha256'])
                         && is_string($qc['export_sha256'] ?? null) && (bool)preg_match('/^[a-f0-9]{64}$/', $qc['export_sha256']);
-                    if (!$qcOk) return [422, ['ok'=>false,'error'=>'QC_GATE_FAILED','status'=>'CLAIMED']];
+                    if (!$qcOk) {
+                        audit_event($st, 'COMPLETE_REJECTED', ['job_id'=>$j['job_id'],'worker_id'=>$worker['id'],'error'=>'QC_GATE_FAILED']);
+                        save_state($STATE_FILE, $st);
+                        return [422, ['ok'=>false,'error'=>'QC_GATE_FAILED','status'=>'CLAIMED']];
+                    }
                 }
                 $st['jobs'][$i]['status'] = 'COMPLETED';
                 $st['jobs'][$i]['result'] = $body['result'];
@@ -332,12 +363,31 @@ if ($route === '/complete') {
     out($res[0], $res[1]);
 }
 
+// POST /status — strictly sender-bound (propose scope ONLY, exact owner proposer_id ONLY, zero leak on deny).
 if ($route === '/status') {
-    check_fields($body, ['job_id']);
-    $st = load_state($STATE_DIR, $STATE_FILE);
-    foreach ($st['jobs'] as $j) if ($j['job_id'] === $body['job_id'])
-        out(200, ['ok'=>true,'job_id'=>$j['job_id'],'factory'=>$j['factory'],'step'=>$j['step'],'status'=>$j['status'],'receipt_seq'=>$j['receipt_seq'],'receipt_hash'=>$j['receipt_hash'],'created_at'=>$j['created_at'] ?? null,'claimed_at'=>$j['claimed_at'] ?? null,'completed_at'=>$j['completed_at'] ?? null,'proposer_id'=>$j['proposer_id'] ?? null,'approver_id'=>$j['approver_id'] ?? null,'worker_id'=>$j['worker_id'] ?? null,'approval_id'=>$j['approval_id'] ?? null,'result'=>$j['result']]);
-    out(404, ['ok'=>false,'error'=>'JOB_NOT_FOUND']);
+    $claimedSender = isset($body['sender_id']) && is_string($body['sender_id']) ? $body['sender_id']
+        : (isset($body['proposer_id']) && is_string($body['proposer_id']) ? $body['proposer_id'] : null);
+    $sender = auth_principal($PRINCIPALS_FILE, 'propose', $claimedSender, $STATE_DIR, $STATE_FILE, '/status');
+    if (!is_string($body['job_id'] ?? null) || $body['job_id'] === '') out(400, ['ok'=>false,'error'=>'BAD_JOB_ID']);
+    $res = with_lock($STATE_DIR, function() use ($STATE_DIR,$STATE_FILE,$body,$sender) {
+        $st = load_state($STATE_DIR, $STATE_FILE);
+        foreach ($st['jobs'] as $j) {
+            if ($j['job_id'] === $body['job_id']) {
+                if (($j['proposer_id'] ?? null) !== $sender['id']) {
+                    audit_event($st, 'STATUS_ACCESS_DENIED', ['actor_id'=>$sender['id'],'job_id'=>$body['job_id'],'reason'=>'OWNER_MISMATCH']);
+                    save_state($STATE_FILE, $st);
+                    return [403, ['ok'=>false,'error'=>'STATUS_ACCESS_DENIED']];
+                }
+                audit_event($st, 'STATUS_READ', ['actor_id'=>$sender['id'],'job_id'=>$j['job_id']]);
+                save_state($STATE_FILE, $st);
+                return [200, ['ok'=>true,'job_id'=>$j['job_id'],'factory'=>$j['factory'],'step'=>$j['step'],'status'=>$j['status'],'receipt_seq'=>$j['receipt_seq'],'receipt_hash'=>$j['receipt_hash'],'created_at'=>$j['created_at'] ?? null,'claimed_at'=>$j['claimed_at'] ?? null,'completed_at'=>$j['completed_at'] ?? null,'proposer_id'=>$j['proposer_id'] ?? null,'approver_id'=>$j['approver_id'] ?? null,'worker_id'=>$j['worker_id'] ?? null,'approval_id'=>$j['approval_id'] ?? null,'result'=>$j['result']]];
+            }
+        }
+        audit_event($st, 'STATUS_ACCESS_DENIED', ['actor_id'=>$sender['id'],'job_id'=>$body['job_id'],'reason'=>'NOT_FOUND_OR_DENIED']);
+        save_state($STATE_FILE, $st);
+        return [403, ['ok'=>false,'error'=>'STATUS_ACCESS_DENIED']];
+    });
+    out($res[0], $res[1]);
 }
 
 out(404, ['ok'=>false,'error'=>'ROUTE_NOT_FOUND','route'=>$route]);
