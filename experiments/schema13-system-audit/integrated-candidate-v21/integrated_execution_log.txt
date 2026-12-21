@@ -1,0 +1,54 @@
+# GLOW V2.1 Integrated Candidate — Part 1 Real Execution Log (Redacted)
+# Status: Ứng viên tích hợp duy nhất — chờ Hya kiểm chứng và chấm (không tự chấm)
+ran_at_utc=2026-12-21T16:38:28.692+00:00
+gateway_v21_candidate_sha256=a7fe3fdcfa495b811058dd8f6c65d6a422b4f4a09592806a6779ca19d775fe15
+worker_v21_candidate_sha256=bb6a2316883afcd1d496fac6ee5b9c658fa138d4126c872194b0598cc47ae973
+config_v21_candidate_sha256=ffb8a6ce79328d3a28c44b383c91bc84666fdf3fbeaf561f5a4a06aac9df0512
+remote_gateway_matched=True
+real_render_invocations=0
+credit=0
+fake_endpoint_port=58975 (NOT real port 8771)
+job_id=JOB-b5a327fda602e910
+approval_id=APR-aca7ebd9f2a86c96
+attempt_id=ATT-cand-p1-0001
+plan_hash=ab95739ed60b1f7fdc8dc8a8ac6a7872d0687458029c1a6667dad13064895150
+
+[SETUP_SEPARATION]
+note=Ephemeral test principals (hk-proposer-01, hk-proposer-02, hk-approver-01, hk-worker-01) and ephemeral HMAC secret created strictly in isolated temp staging /tmp/glow-cand-stg-<pid> on Hostinger and deleted immediately after run. Zero secrets/tokens/per-token hashes logged.
+
+[RUN_1_CLAIM_INTENT_FAKE_RENDER_DROPPED]
+exit=42 status=HOLD_UNCERTAIN
+intent_seq=2 intent_hash=6081f1da94162d5a47425a2400013a878dada0a12dec58c3178c56184678db57
+journal_seq=3 journal_hash=687f93aef2c8ede3ea2debb00ada4292c255c0e940282bc4077e40e35b8912d7
+complete_called=False stub_render_calls=1
+
+[RUN_2_RESTART_RECONCILE_UNKNOWN]
+exit=42 status=HOLD_UNCERTAIN
+rerender_called=False complete_called=False
+journal_seq=4 journal_hash=eaf2f39e0583b8f4c3c1221b1f35af653822e690501c74ef20582304c3a61d29
+stub_render_calls=1
+
+[RUN_3_RESTART_RECONCILE_COMPLETED_QC_COMPLETE]
+exit=0 status=COMPLETED
+complete_http=200 gateway_status=COMPLETED
+qc_checks={"export_sha_ok": true, "frame_diff_ok": true, "pass": true, "preview_sha_ok": true, "ssim_ok": true}
+journal_verified_seq=7 journal_last_hash=6cd0c1057ae77492e199e735cf115fe0e6b2c552957ccf109aa0ff9de9d65f31
+stub_render_calls=1 stub_status_queries=2
+
+[GATEWAY_RECEIPT_AND_ACCESS_CHECKS]
+owner_lookup_http=200 status=COMPLETED
+non_owner_lookup_http=403 error=STATUS_ACCESS_DENIED
+replay_http=200 replay_duplicate=True replay_same_receipt_hash=True
+final_receipt_seq=1 final_receipt_hash=71d8feefbbaacd809db3bebaba0c66266bc717bd2d190e16ce196241b94edef9
+final_receipt_file_sha256=2e3904ccef18be80986631aa20611294842986f83c4c1d761f15c9e2e9f6e9e7
+
+[HASH_CHAINED_JOURNAL_JSONL]
+{"event":"JOB_CLAIMED","hash":"6a7be24572bf45e507b93e4066fe6ba22a683e0f02cc8b4c53a85e4da0013d32","job_id":"JOB-b5a327fda602e910","meta":{"approval_id":"APR-aca7ebd9f2a86c96","attempt_id":"ATT-cand-p1-0001","gateway_receipt_seq":1,"worker_id":"hk-worker-01"},"prev_hash":"0000000000000000000000000000000000000000000000000000000000000000","seq":1,"ts_utc":"2026-12-21T16:38:34.559+00:00"}
+{"event":"WRITE_AHEAD_INTENT","hash":"6081f1da94162d5a47425a2400013a878dada0a12dec58c3178c56184678db57","job_id":"JOB-b5a327fda602e910","meta":{"approval_id":"APR-aca7ebd9f2a86c96","attempt_id":"ATT-cand-p1-0001","credit_ceiling":0,"plan_hash":"ab95739ed60b1f7fdc8dc8a8ac6a7872d0687458029c1a6667dad13064895150","prev_journal_hash":"6a7be24572bf45e507b93e4066fe6ba22a683e0f02cc8b4c53a85e4da0013d32","prev_journal_seq":1},"prev_hash":"6a7be24572bf45e507b93e4066fe6ba22a683e0f02cc8b4c53a85e4da0013d32","seq":2,"ts_utc":"2026-12-21T16:38:34.562+00:00"}
+{"event":"HOLD_UNCERTAIN","hash":"687f93aef2c8ede3ea2debb00ada4292c255c0e940282bc4077e40e35b8912d7","job_id":"JOB-b5a327fda602e910","meta":{"approval_id":"APR-aca7ebd9f2a86c96","attempt_id":"ATT-cand-p1-0001","complete_called":false,"reason":"RemoteDisconnected","rerender_called":false},"prev_hash":"6081f1da94162d5a47425a2400013a878dada0a12dec58c3178c56184678db57","seq":3,"ts_utc":"2026-12-21T16:38:34.569+00:00"}
+{"event":"HOLD_UNCERTAIN","hash":"eaf2f39e0583b8f4c3c1221b1f35af653822e690501c74ef20582304c3a61d29","job_id":"JOB-b5a327fda602e910","meta":{"approval_id":"APR-aca7ebd9f2a86c96","attempt_id":"ATT-cand-p1-0001","complete_called":false,"queried_status":"UNKNOWN","rerender_called":false},"prev_hash":"687f93aef2c8ede3ea2debb00ada4292c255c0e940282bc4077e40e35b8912d7","seq":4,"ts_utc":"2026-12-21T16:38:34.572+00:00"}
+{"event":"RECONCILE_FINAL_OUTCOME_RECORDED","hash":"2f06722a563e0e9e54dc67f22240e5c0cf7a82a410f3d77f6a7a9707e683cb86","job_id":"JOB-b5a327fda602e910","meta":{"approval_id":"APR-aca7ebd9f2a86c96","attempt_id":"ATT-cand-p1-0001","final_outcome":"COMPLETED","rerender_called":false},"prev_hash":"eaf2f39e0583b8f4c3c1221b1f35af653822e690501c74ef20582304c3a61d29","seq":5,"ts_utc":"2026-12-21T16:38:34.575+00:00"}
+{"event":"QC_CHECKED","hash":"e8f0ddc6cb57e0a739fe7d26164921bfa751524c63e542baa0e38c0cd3aff57a","job_id":"JOB-b5a327fda602e910","meta":{"attempt_id":"ATT-cand-p1-0001","checks":{"export_sha_ok":true,"frame_diff_ok":true,"pass":true,"preview_sha_ok":true,"ssim_ok":true},"qc_ok":true},"prev_hash":"2f06722a563e0e9e54dc67f22240e5c0cf7a82a410f3d77f6a7a9707e683cb86","seq":6,"ts_utc":"2026-12-21T16:38:34.577+00:00"}
+{"event":"GATEWAY_COMPLETE_RECORDED","hash":"6cd0c1057ae77492e199e735cf115fe0e6b2c552957ccf109aa0ff9de9d65f31","job_id":"JOB-b5a327fda602e910","meta":{"approval_id":"APR-aca7ebd9f2a86c96","attempt_id":"ATT-cand-p1-0001","credit":0,"duplicate":false,"gateway_status":"COMPLETED","reconciled_from_seq":5},"prev_hash":"e8f0ddc6cb57e0a739fe7d26164921bfa751524c63e542baa0e38c0cd3aff57a","seq":7,"ts_utc":"2026-12-21T16:38:35.438+00:00"}
+
+[SECRETS_REDACTION_CHECK] tokens=0 secrets=0 per_token_hashes=0 customer_data=0

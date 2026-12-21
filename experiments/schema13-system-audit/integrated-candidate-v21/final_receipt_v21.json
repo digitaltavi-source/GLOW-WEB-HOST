@@ -1,0 +1,19 @@
+{
+  "approval_id": "APR-aca7ebd9f2a86c96",
+  "approver_id": "hk-approver-01",
+  "attempt_id": "ATT-cand-p1-0001",
+  "claimed_at": "2026-12-21T16:38:34+00:00",
+  "completed_at": "2026-12-21T16:38:35+00:00",
+  "created_at": "2026-12-21T16:38:33+00:00",
+  "credit": 0,
+  "factory": "hau-ky",
+  "job_id": "JOB-b5a327fda602e910",
+  "prev_hash": "GENESIS",
+  "proposer_id": "hk-proposer-01",
+  "real_render_invocations": 0,
+  "receipt_hash": "71d8feefbbaacd809db3bebaba0c66266bc717bd2d190e16ce196241b94edef9",
+  "receipt_seq": 1,
+  "status": "COMPLETED",
+  "step": "HAU_KY_FACTORY_RENDER",
+  "worker_id": "hk-worker-01"
+}

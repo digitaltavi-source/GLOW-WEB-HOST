@@ -1,0 +1,24 @@
+{
+  "candidate_id": "glow-v21-integrated-candidate-01",
+  "contract": "glow-staging-1.0.0",
+  "gateway_route": "/glow-gateway-4locks/",
+  "gateway_file": "gateway_v21_candidate.php",
+  "gateway_expected_sha256": "a7fe3fdcfa495b811058dd8f6c65d6a422b4f4a09592806a6779ca19d775fe15",
+  "worker_id": "hk-worker-01",
+  "worker_scope": "worker",
+  "auth_header": "X-Glow-Principal-Token",
+  "token_env_var": "GLOW_WORKER_PRINCIPAL_TOKEN",
+  "factory": "hau-ky",
+  "allowed_project_id": "proj-d8701b44ad06",
+  "credit_ceiling": 0,
+  "real_render_invocations_allowed": 0,
+  "forbidden_real_render_ports": [
+    8771
+  ],
+  "one_shot": true,
+  "qc_policy": {
+    "require_pass": true,
+    "max_frame_diff": 0,
+    "min_ssim": 0.99
+  }
+}

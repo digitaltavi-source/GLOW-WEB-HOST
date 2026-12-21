@@ -1,0 +1,46 @@
+# GLOW V2.1 Integrated Candidate — Part 2 Gateway Recovery & Next Receipt Log (Redacted)
+# Status: Ứng viên tích hợp duy nhất — chờ Hya kiểm chứng và chấm (không tự chấm)
+ran_at_utc=2026-12-21T16:38:28.692+00:00
+gateway_v21_candidate_sha256=a7fe3fdcfa495b811058dd8f6c65d6a422b4f4a09592806a6779ca19d775fe15
+worker_v21_candidate_sha256=bb6a2316883afcd1d496fac6ee5b9c658fa138d4126c872194b0598cc47ae973
+config_v21_candidate_sha256=ffb8a6ce79328d3a28c44b383c91bc84666fdf3fbeaf561f5a4a06aac9df0512
+real_render_invocations=0
+credit=0
+
+[T0_SNAPSHOT_WAL_RECOVERY]
+input_snapshot_sha256=a46310c72124321c1ea7ad85530240331664a81b56fa9f5de213de455449372c
+input_wal_sha256=86e7c9ada0de1af8fe675a88e7cd2852ef5a04038429ea5f92e3b35ebd38ae1c
+recovered_state_sha256=a46310c72124321c1ea7ad85530240331664a81b56fa9f5de213de455449372c
+head_seq=1 head_last_hash=71d8feefbbaacd809db3bebaba0c66266bc717bd2d190e16ce196241b94edef9
+wal_seq=1 wal_state_last_hash=71d8feefbbaacd809db3bebaba0c66266bc717bd2d190e16ce196241b94edef9
+chain_head_aligned=True
+
+[PRE_NEXT_JOB_REPLAY_GUARD]
+poll_before_new_job=None
+replay_old_job_duplicate=True replay_old_job_same_hash=True
+
+[NEXT_RECEIPT_VIA_CANDIDATE_GATEWAY_ENDPOINTS]
+next_job_id=JOB-b91f9781458a545e
+next_approval_id=APR-66fa666b84f68a11
+next_attempt_id=ATT-cand-p2-0002
+next_receipt_seq=2 (equals_old_plus_1=True)
+next_receipt_prev_hash=71d8feefbbaacd809db3bebaba0c66266bc717bd2d190e16ce196241b94edef9 (equals_old_head=True)
+next_receipt_hash=96a00e767977e3d2468e276084d4bcb6bc5f3adb9378ef1bf8b07c77756bd00b (recomputed_match=True)
+next_receipt_file_sha256=033a5d316cb8fedabde02c2ff4ff5e4a4fb9d1b3b67db3f967abdbac6869f622
+duplicate_receipt_count=0
+
+[POST_NEXT_RECEIPT_CHECKS]
+poll_after_next_job=None
+owner_lookup_http=200 status=COMPLETED
+non_owner_lookup_http=403 error=STATUS_ACCESS_DENIED
+replay_next_duplicate=True replay_next_same_hash=True
+
+[LIVE_NON_INTERFERENCE_BEFORE_AFTER]
+poller_sha256_before=d5097b6994750cc2660d36ed0a2f2b0616a9c85bf35b03919d0c392591557ee3
+poller_sha256_after=d5097b6994750cc2660d36ed0a2f2b0616a9c85bf35b03919d0c392591557ee3
+poller_byte_identical=True
+live_before={"canon_sha256": "bf18ecb921961dd649b1426dbb0d92ba35ecb92dfa062d97dfeb28725dd613e5", "counts": {"COMPLETED": 11, "DEAD": 2}, "seq": 13, "total_jobs": 13}
+live_after={"canon_sha256": "bf18ecb921961dd649b1426dbb0d92ba35ecb92dfa062d97dfeb28725dd613e5", "counts": {"COMPLETED": 11, "DEAD": 2}, "seq": 13, "total_jobs": 13}
+live_unchanged=True
+
+[SECRETS_REDACTION_CHECK] tokens=0 secrets=0 per_token_hashes=0 customer_data=0
