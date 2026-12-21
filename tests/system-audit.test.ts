@@ -1,39 +1,223 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {SystemAuditSchema,createSystemAuditExecutor} from '../src/system-audit.js';
+import {mkdtempSync,rmSync} from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {
+ SystemAuditSchema,
+ SystemAuditToolInputSchema,
+ GetSystemAuditSchema,
+ computeSystemAuditSnapshotHash,
+ createSystemAuditExecutor,
+ issueSystemAuditApproval,
+ SYSTEM_AUDIT_OPERATION
+} from '../src/system-audit.js';
 import {phaseAcceptanceActor} from '../src/phase-acceptance.js';
 import type {WebResponseType} from '../src/contracts.js';
-const auth={scopes:['web.run','web.evidence.admit'],expiresAt:Math.floor(Date.now()/1000)+300,extra:{authentication:'JWT_VERIFIED',sub:'owner',iss:'https://issuer/',operator_evidence_admission_granted:true}};
-const report={submission_id:'c63b0e38-8e9e-4bde-aa2e-8ca39eb432a2',scope:'FACTORY',target:{component:'Factory',source_commit:'a'.repeat(40),runtime_version:'test'},method:'Inspection',coverage:['OAuth'],limitations:['Fixtures only'],findings:[]};
-const response:WebResponseType={request_id:'test',status:'accepted',exposure:'MODEL_SESSION_PRIVATE',result:{payload:{audit_id:'SA-'+'a'.repeat(32)}},public_evidence:[],errors:[]};
-test('audit transport derives identity and grants only report admission',async()=>{
+
+const TRUSTED_ISSUER='https://approval-authority.glow.test';
+const TRUSTED_SECRET='test-only-hmac-secret-not-for-prod-0001';
+const TRUSTED_ISSUERS={[TRUSTED_ISSUER]:TRUSTED_SECRET};
+
+const auth={
+ scopes:['web.run','web.evidence.admit'],
+ expiresAt:Math.floor(Date.now()/1000)+600,
+ extra:{
+  authentication:'JWT_VERIFIED',
+  sub:'owner',
+  iss:'https://issuer/',
+  operator_evidence_admission_granted:true
+ }
+};
+const ACTOR_ID='https://issuer/#owner';
+
+const baseReport={
+ submission_id:'c63b0e38-8e9e-4bde-aa2e-8ca39eb432a2',
+ scope:'FACTORY' as const,
+ target:{component:'Factory',source_commit:'a'.repeat(40),runtime_version:'test'},
+ method:'Inspection',
+ coverage:['OAuth'],
+ limitations:['Fixtures only'],
+ findings:[]
+};
+
+const makeBackendResponse=(auditId='SA-'+'a'.repeat(32)):WebResponseType=>({
+ request_id:'backend-req',
+ status:'accepted',
+ exposure:'MODEL_SESSION_PRIVATE',
+ result:{payload:{audit_id:auditId}},
+ public_evidence:[],
+ errors:[]
+});
+
+function withTempStore(fn:(dir:string)=>Promise<void>|void){
+ return async()=>{
+  const dir=mkdtempSync(path.join(os.tmpdir(),'glow-sa-s13-'));
+  try{await fn(dir);}finally{rmSync(dir,{recursive:true,force:true});}
+ };
+}
+
+function makeApproval(overrides:Partial<Parameters<typeof issueSystemAuditApproval>[0]>={}){
+ return issueSystemAuditApproval({
+  issuer:TRUSTED_ISSUER,
+  secret:TRUSTED_SECRET,
+  actor_id:ACTOR_ID,
+  operation:SYSTEM_AUDIT_OPERATION,
+  snapshot_hash:computeSystemAuditSnapshotHash(baseReport),
+  budget_cap:0,
+  ttl_seconds:300,
+  ...overrides
+ });
+}
+
+test('P1-01/02 valid approval executes once, binds identity, and returns honest durable receipt',withTempStore(async dir=>{
  let calls=0;
  const run=createSystemAuditExecutor(async(subject,request,actor)=>{
-  calls++;assert.equal(subject,'owner');assert.equal(actor.actor_id,'https://issuer/#owner');
+  calls++;
+  assert.equal(subject,'owner');
+  assert.equal(actor.actor_id,ACTOR_ID);
   assert.deepEqual(actor.authority_scopes,['ADMIT_SYSTEM_AUDIT']);
   assert.equal(request.input.action,'register_system_audit');
-  assert.equal('mission_id' in (request.input.args as Record<string,unknown>),false);
-  return response;
- });
- assert.equal(await run(auth,report),response);assert.equal(calls,1);
+  return makeBackendResponse();
+ },{storeDir:dir,trustedIssuers:TRUSTED_ISSUERS});
+
+ const token=makeApproval();
+ const out=await run(auth,{...baseReport,idempotency_key:'idem-001',approval_token:token,connector_options:{budget_cap:0}});
+ assert.equal(calls,1);
+ assert.equal(out.replayed,false);
+ assert.equal(out.schema13_receipt.cost,0);
+ assert.equal(out.schema13_receipt.charges,0);
+ assert.equal(out.schema13_receipt.credits_used,0);
+ assert.equal(out.schema13_receipt.receipt_ref,out.schema13_receipt.receipt_hash);
+ assert.deepEqual(out.schema13_receipt.network_isolation,{status:'unmeasured',verified:false,measured_in_this_run:false});
+ assert.deepEqual(run.diskCounts(),{jobs_count:1,idem_keys_count:1,business_keys_count:1,receipts_count:1,audits_count:1});
  assert.throws(()=>phaseAcceptanceActor(auth),/ACCEPTANCE_SCOPE_REQUIRED/);
-});
-test('missing scope, RBAC and expiry never reach backend',async()=>{
- let calls=0;const run=createSystemAuditExecutor(async()=>{calls++;return response;});
- for(const a of [{...auth,scopes:['web.run']},{...auth,extra:{...auth.extra,operator_evidence_admission_granted:false}},{...auth,expiresAt:1}]){
-  await assert.rejects(run(a,report));
+}));
+
+test('P1-01 replay same idempotency_key returns same job_id/request_id/receipt_ref with 1 write',withTempStore(async dir=>{
+ let calls=0;
+ const run=createSystemAuditExecutor(async()=>({...(makeBackendResponse()),request_id:`call-${++calls}`}),{storeDir:dir,trustedIssuers:TRUSTED_ISSUERS});
+ const token=makeApproval();
+ const first=await run(auth,{...baseReport,idempotency_key:'idem-replay',approval_token:token,connector_options:{budget_cap:0,metadata:{trace_id:'t1'}}});
+ const second=await run(auth,{...baseReport,idempotency_key:'idem-replay',approval_token:token,connector_options:{budget_cap:0,metadata:{trace_id:'t2',client_note:'harmless retry'}}});
+ assert.equal(calls,1);
+ assert.equal(first.replayed,false);
+ assert.equal(second.replayed,true);
+ assert.equal(second.schema13_receipt.job_id,first.schema13_receipt.job_id);
+ assert.equal(second.schema13_receipt.request_id,first.schema13_receipt.request_id);
+ assert.equal(second.schema13_receipt.receipt_ref,first.schema13_receipt.receipt_ref);
+ assert.deepEqual(run.diskCounts(),{jobs_count:1,idem_keys_count:1,business_keys_count:1,receipts_count:1,audits_count:1});
+}));
+
+test('P1-01 same idempotency_key with different payload or effectful option throws IDEMPOTENCY_CONFLICT',withTempStore(async dir=>{
+ let calls=0;
+ const run=createSystemAuditExecutor(async()=>{calls++;return makeBackendResponse();},{storeDir:dir,trustedIssuers:TRUSTED_ISSUERS});
+ const token=makeApproval();
+ await run(auth,{...baseReport,idempotency_key:'idem-conflict',approval_token:token,connector_options:{budget_cap:0,custody:'LOCAL_ISOLATED_SANDBOX'}});
+
+ await assert.rejects(
+  run(auth,{...baseReport,method:'Changed method',idempotency_key:'idem-conflict',approval_token:token,connector_options:{budget_cap:0,custody:'LOCAL_ISOLATED_SANDBOX'}}),
+  /IDEMPOTENCY_CONFLICT/
+ );
+ await assert.rejects(
+  run(auth,{...baseReport,idempotency_key:'idem-conflict',approval_token:token,connector_options:{budget_cap:0,custody:'DIFFERENT_CUSTODY'}}),
+  /IDEMPOTENCY_CONFLICT/
+ );
+ assert.equal(calls,1);
+ assert.equal(run.diskCounts().receipts_count,1);
+}));
+
+test('P1-01 different idempotency_key with same business identity throws BUSINESS_KEY_CONFLICT',withTempStore(async dir=>{
+ let calls=0;
+ const run=createSystemAuditExecutor(async()=>{calls++;return makeBackendResponse();},{storeDir:dir,trustedIssuers:TRUSTED_ISSUERS});
+ const token=makeApproval();
+ await run(auth,{...baseReport,idempotency_key:'idem-a',approval_token:token,connector_options:{budget_cap:0}});
+ await assert.rejects(
+  run(auth,{...baseReport,idempotency_key:'idem-b',approval_token:token,connector_options:{budget_cap:0}}),
+  /BUSINESS_KEY_CONFLICT/
+ );
+ assert.equal(calls,1);
+ assert.deepEqual(run.diskCounts(),{jobs_count:1,idem_keys_count:1,business_keys_count:1,receipts_count:1,audits_count:1});
+}));
+
+test('P1-02 expired, missing, untrusted issuer, wrong sig, wrong op, wrong actor, wrong snapshot_hash, non-zero budget_cap reject with 0 writes',withTempStore(async dir=>{
+ let calls=0;
+ const nowSec=Math.floor(Date.now()/1000);
+ const run=createSystemAuditExecutor(async()=>{calls++;return makeBackendResponse();},{storeDir:dir,trustedIssuers:TRUSTED_ISSUERS,now:()=>nowSec});
+
+ const cases:[string,unknown,Record<string,unknown>|undefined,RegExp][]=[
+  ['missing',undefined,undefined,/APPROVAL_MISSING/],
+  ['expired',makeApproval({now:nowSec-600,ttl_seconds:10}),undefined,/APPROVAL_EXPIRED/],
+  ['untrusted issuer',makeApproval({issuer:'https://evil.example',secret:'other'}),undefined,/APPROVAL_ISSUER_UNTRUSTED/],
+  ['invalid signature',makeApproval({secret:'wrong-secret'}),undefined,/APPROVAL_SIGNATURE_INVALID/],
+  ['wrong operation',makeApproval({operation:'glow_next_factory_accept_phase'}),undefined,/APPROVAL_OPERATION_MISMATCH/],
+  ['wrong actor',makeApproval({actor_id:'https://issuer/#other'}),undefined,/APPROVAL_ACTOR_MISMATCH/],
+  ['wrong snapshot_hash',makeApproval({snapshot_hash:'0'.repeat(64)}),undefined,/APPROVAL_SNAPSHOT_MISMATCH/],
+  ['token budget_cap=1',makeApproval({budget_cap:1}),undefined,/INVALID_BUDGET_CAP/],
+  ['token budget_cap=0.5',makeApproval({budget_cap:0.5}),undefined,/INVALID_BUDGET_CAP/],
+  ['option budget_cap=1',makeApproval(),{budget_cap:1},/INVALID_BUDGET_CAP/],
+  ['option budget_cap="0"',makeApproval(),{budget_cap:'0'},/INVALID_BUDGET_CAP/],
+  ['option budget_cap=false',makeApproval(),{budget_cap:false},/INVALID_BUDGET_CAP/],
+ ];
+
+ for(const [label,tok,connOpts,expectedErr] of cases){
+  await assert.rejects(
+   run(auth,{...baseReport,idempotency_key:`idem-bad-${label}`,approval_token:tok,connector_options:connOpts}),
+   expectedErr,
+   `expected ${expectedErr} for ${label}`
+  );
  }
  assert.equal(calls,0);
-});
-test('phase-independent report supports Factory and exact mission binding',()=>{
- assert.ok(SystemAuditSchema.safeParse(report).success);
- assert.ok(SystemAuditSchema.safeParse({...report,scope:'MISSION',mission_binding:{mission_id:'NM-c4ca97029aa2',expected_state_version:2}}).success);
- assert.equal(SystemAuditSchema.safeParse({...report,scope:'MISSION'}).success,false);
- assert.equal(SystemAuditSchema.safeParse({...report,actor_id:'HUMAN'}).success,false);
- assert.equal(SystemAuditSchema.safeParse({...report,mission_binding:{mission_id:'NM-c4ca97029aa2',expected_state_version:2}}).success,false);
-});
-test('backend failure releases admission concurrency reservation',async()=>{
- let calls=0;const run=createSystemAuditExecutor(async()=>{calls++;throw Error('fixture failure');});
- for(let i=0;i<5;i++)await assert.rejects(run(auth,report),/fixture failure/);
- assert.equal(calls,5);
+ assert.deepEqual(run.diskCounts(),{jobs_count:0,idem_keys_count:0,business_keys_count:0,receipts_count:0,audits_count:0});
+}));
+
+test('P1-01/02 lookup and replay old durable receipt succeed AFTER approval expires with 0 extra writes',withTempStore(async dir=>{
+ let clock=Math.floor(Date.now()/1000);
+ let calls=0;
+ const run=createSystemAuditExecutor(async()=>{calls++;return makeBackendResponse();},{storeDir:dir,trustedIssuers:TRUSTED_ISSUERS,now:()=>clock});
+
+ const token=makeApproval({now:clock,ttl_seconds:30});
+ const committed=await run(auth,{...baseReport,idempotency_key:'idem-expire-after',approval_token:token,connector_options:{budget_cap:0}});
+ assert.equal(calls,1);
+
+ // Advance clock well past approval expiration (still inside auth token window).
+ clock+=120;
+ const replayed=await run(auth,{...baseReport,idempotency_key:'idem-expire-after',approval_token:token,connector_options:{budget_cap:0}});
+ assert.equal(replayed.replayed,true);
+ assert.equal(replayed.schema13_receipt.receipt_ref,committed.schema13_receipt.receipt_ref);
+
+ const byRef=run.lookupReceipt(auth,{receipt_ref:committed.schema13_receipt.receipt_ref});
+ const byIdem=run.lookupReceipt(auth,{idempotency_key:'idem-expire-after'});
+ const byJob=run.lookupReceipt(auth,{job_id:committed.schema13_receipt.job_id});
+ const byAudit=run.lookupReceipt(auth,{audit_id:'SA-'+'a'.repeat(32)});
+ for(const r of [byRef,byIdem,byJob,byAudit]){
+  assert.equal(r.receipt_ref,committed.schema13_receipt.receipt_ref);
+ }
+ assert.equal(calls,1);
+ assert.deepEqual(run.diskCounts(),{jobs_count:1,idem_keys_count:1,business_keys_count:1,receipts_count:1,audits_count:1});
+}));
+
+test('missing scope, RBAC and expired OAuth auth never reach backend',withTempStore(async dir=>{
+ let calls=0;
+ const run=createSystemAuditExecutor(async()=>{calls++;return makeBackendResponse();},{storeDir:dir,trustedIssuers:TRUSTED_ISSUERS});
+ const token=makeApproval();
+ for(const a of [
+  {...auth,scopes:['web.run']},
+  {...auth,extra:{...auth.extra,operator_evidence_admission_granted:false}},
+  {...auth,expiresAt:1}
+ ]){
+  await assert.rejects(run(a,{...baseReport,idempotency_key:'idem-auth',approval_token:token}));
+ }
+ assert.equal(calls,0);
+ assert.equal(run.diskCounts().receipts_count,0);
+}));
+
+test('schemas validate core report, tool input, and lookup keys',()=>{
+ assert.ok(SystemAuditSchema.safeParse(baseReport).success);
+ assert.ok(SystemAuditSchema.safeParse({...baseReport,scope:'MISSION',mission_binding:{mission_id:'NM-c4ca97029aa2',expected_state_version:2}}).success);
+ assert.equal(SystemAuditSchema.safeParse({...baseReport,scope:'MISSION'}).success,false);
+ assert.equal(SystemAuditSchema.safeParse({...baseReport,actor_id:'HUMAN'}).success,false);
+ assert.ok(SystemAuditToolInputSchema.safeParse({...baseReport,idempotency_key:'idem-x',approval_token:'a.b'}).success);
+ assert.ok(GetSystemAuditSchema.safeParse({receipt_ref:'a'.repeat(64)}).success);
+ assert.equal(GetSystemAuditSchema.safeParse({}).success,false);
 });

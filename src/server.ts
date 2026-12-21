@@ -1,6 +1,6 @@
 import {ArtifactLookupSchema} from './artifact-lookup.js';
 import {connectionDiagnostics} from './connection-diagnostics.js';
-import {SystemAuditSchema,GetSystemAuditSchema,createSystemAuditExecutor} from './system-audit.js';
+import {SystemAuditToolInputSchema,GetSystemAuditSchema,createSystemAuditExecutor} from './system-audit.js';
 import { randomUUID, createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
@@ -501,7 +501,7 @@ const buildServer: McpServerFactory = ctx => {
     description:'Requires web.run and web.evidence.admit plus RBAC. Records actual observations, evidence references, reproduction, severity and recommended repairs for any Factory stage. Findings and source identity are reporter supplied. Does not scan automatically, issue GE receipts, certify quality, close defects or approve phases. Redact secrets from reports.',
     annotations:{readOnlyHint:false,destructiveHint:false,openWorldHint:false},
     ...(authMode==='oauth'?toolOAuthMetadata([...requiredScopes,EVIDENCE_ADMISSION_SCOPE]):{}),
-    inputSchema:SystemAuditSchema
+    inputSchema:SystemAuditToolInputSchema
   },async report=>{
     try{
       if(authMode!=='oauth')throw Error('EVIDENCE_OAUTH_ONLY_REQUIRED');
@@ -521,6 +521,16 @@ const buildServer: McpServerFactory = ctx => {
     inputSchema:GetSystemAuditSchema
   },async args=>{
     try{
+      if(args.receipt_ref||args.idempotency_key||args.job_id){
+        const receipt=reportSystemAudit.lookupReceipt(ctx.authInfo,args);
+        return toolResult({status:'found',reconciliation_read_only:true,schema13_receipt:receipt});
+      }
+      try{
+        const receipt=reportSystemAudit.lookupReceipt(ctx.authInfo,args);
+        return toolResult({status:'found',reconciliation_read_only:true,schema13_receipt:receipt});
+      }catch(lookupErr){
+        if(!(lookupErr instanceof Error)||lookupErr.message!=='RECEIPT_NOT_FOUND')throw lookupErr;
+      }
       const out=await invoke(ctx,'next_factory_control','unspecified','vi-VN',{action:'get_system_audit',args});
       return {...toolResult(out as unknown as Record<string,unknown>),...(out.status==='failed'?{isError:true}:{})};
     }catch(error){return toolError(error instanceof Error?error.message:'SYSTEM_AUDIT_READ_FAILED');}
