@@ -57,3 +57,59 @@ Before running the 1 fake 0-credit render job **through the live external Hostin
   1. Exact Hostinger SSH target (`<user>@<host> -p 65002`) matching `~/.ssh/hostinger_glow`.
   2. Exact remote path for the isolated candidate gateway route on Hostinger (e.g., `.../public_html/glow-gateway-sandbox/` or exact path of `glow-gateway/`).
 - **Audit Note:** **No self-scoring** (`SELF_REVIEW != INDEPENDENT_AUDIT`). Ready for Hya verification via Kit.
+
+
+---
+
+## 9. Live External 4-Lock Isolated Route Deployment & Single E2E Verification (2026-12-21)
+
+> **Self-review note**: `SELF_REVIEW != INDEPENDENT_AUDIT`. NO self-scoring — awaiting independent verification and scoring by Hya via Kit.
+
+### 9.1 Explicit Distinction of Jobs (Never Conflated)
+- **`JOB-b3d04d065c80b565`** (commit `649ecedf425c083c375769a50705caefe40c93e6`): Isolated local `/tmp/` self-test job — **NOT** an external-gateway job.
+- **`JOB-b2f017dda828c257`** (commit `44519eb717bb7a185b2a5181a6cfb07da66f9824`): Single synthetic 0-credit external-gateway **`HAU_KY_PROPOSE`** job on the existing live route `/glow-gateway/` (cron `poller_hau_ky.log` L3105 `COMPLETED`, receipt SHA-256 `189b258a49d048f1d3a78d0476a8c20589ee8b2660a46bdec4c33faa4c53163a`).
+- **`JOB-5812f83b45b13c42`** (this run, **NEW**): **EXACTLY ONE** synthetic 0-credit **`HAU_KY_FACTORY_RENDER`** job submitted through the **external Hostinger 4-lock isolated route** `https://peachpuff-frog-205135.hostingersite.com/glow-gateway-4locks/`.
+
+### 9.2 Existing Live Route Status (`/glow-gateway/` — Untouched)
+- `GET https://peachpuff-frog-205135.hostingersite.com/glow-gateway/health` → `HTTP 200`, `mode: HOSTINGER_DURABLE_DRY_RUN`, `credit: 0`, `pollers.hau-ky: {age_sec: 47, alive: true, hau_ky_ok: true, green: true}`.
+- `/home/vernon/glow/hostinger-gateway/poller_hau_ky.log` tail: continuous `[["heartbeat", 200, true]]`.
+- Live `/public_html/glow-gateway/index.php` (`15644` bytes) and `.htaccess` (`139` bytes) were **NOT overwritten**.
+
+### 9.3 Hostinger Deployment, Backup, Rollback & PHP 8.3 Lint
+- **SSH target (verified from 4 corroborating read-only traces)**: `u657408691@195.35.62.38 -p 65002 -i ~/.ssh/hostinger_glow` (remote host `sg-nme-web545.main-hosting.eu`). Note: `45.130.228.180:65002` rejected `hostinger_glow` (`Permission denied`).
+- **Backup path (created before deploy)**: `$HOME/backups/glow-gateway-20261221/` (`index.php` `15644` bytes, `.htaccess` `139` bytes).
+- **Isolated candidate route deployed**: `/home/u657408691/domains/peachpuff-frog-205135.hostingersite.com/public_html/glow-gateway-4locks/` (state dir `$HOME/.glow-gateway-4locks-state`, reusing `$HOME/.glow-gateway-secret` read-only, zero secrets printed).
+- **Rollback command**: `rm -rf $HOME/domains/peachpuff-frog-205135.hostingersite.com/public_html/glow-gateway-4locks $HOME/.glow-gateway-4locks-state` (live `/glow-gateway/` untouched).
+- **Deployed `index.php` SHA-256**: `0bfb64c4fdb5a5eaa346f40a69bcacefef604a70badbcf830193cc96cd95999f`.
+- **PHP lint on Hostinger**: `PHP 8.3.38 (cli) (built: Dec 15 2026 00:00:00) (NTS)` → `No syntax errors detected`.
+- **Health check**: `GET /glow-gateway-4locks/health` → `HTTP 200`, `locks: {allowlist: true, zero_credit: true, qc_gate: true, separate_approve: true}`, `allowlist: ["proj-d8701b44ad06"]`, `credit: 0`.
+- **Isolated 4-role local token file**: `~/.glow-hau-ky-mcp-tokens-4locks` (`chmod 0o600`, 4 distinct random tokens; zero values printed; live `~/.glow-hau-ky-mcp-tokens` untouched).
+
+### 9.4 Mandatory Pre-Run Block Checks (0 Renders Produced)
+| Check | Target | Result |
+|---|---|---|
+| Customer project blocked | `proj-5c839a280506` via `POST /submit` | `HTTP 403 PROJECT_NOT_ALLOWLISTED` |
+| Unlisted project blocked | `proj-unlisted-999` via `POST /submit` | `HTTP 403 PROJECT_NOT_ALLOWLISTED` |
+| Non-zero credit blocked | `credit_ceiling: 1` via `POST /submit` | `HTTP 403 CREDIT_NOT_ALLOWED` |
+| Missing approval token | `HAU_KY_FACTORY_RENDER` without `approval_token` | `HTTP 403 APPROVAL_REQUIRED` |
+| Proposer self-approval | Local separation-of-duties guard | Blocked (`SEPARATION_OF_DUTIES`, `0` renders) |
+| Bad QC on `/complete` | Failing QC payload on claimed `JOB-5812f83b45b13c42` | `HTTP 422 QC_GATE_FAILED`, status stayed `CLAIMED` |
+
+### 9.5 Single End-to-End External 4-Lock Render Job (`JOB-5812f83b45b13c42`)
+- **`idempotency_key`**: `hk4l-ext-e2e-20261221135327`
+- **Hop 1 (`POST /glow-gateway-4locks/submit`)**: `HTTP 200`, `job_id: JOB-5812f83b45b13c42`, `status: PENDING`, `receipt_seq: 1`, `receipt_hash: 5b1519d60c17526f05fdfeda402ec7a1f5e145178305809390ad542ff7e24dd6`, `duplicate: false`, `credit: 0`.
+- **Hop 2 (`POST /glow-gateway-4locks/poll`)**: `HTTP 200`, claimed `JOB-5812f83b45b13c42` (`HAU_KY_FACTORY_RENDER`, `receipt_seq: 1`).
+- **Hop 3 (Local `render_preview_export` in isolated `/tmp/hk4l_render_out`)**: `render_count = 1`, `plan_hash: a954ae75f125d6da5d8e5c6c5e3c444d6a22578fe3a8faf282efbd76124cfab7`, **QC PASS** (`pass: true`, `same_plan_hash: true`, `preview_frames: 510`, `export_frames: 510`, `frame_diff: 0`, `duration_diff_s: 0.0`, `duration_diff_frames: 0.0`, `ssim: 0.999203`).
+  - `preview.mp4`: `256137` bytes, SHA-256 `87c65a50ee4a7dc9b50f0c1831beb7c07b23e18e103cd49fd6aa9e41faef557a`
+  - `export.mp4`: `279998` bytes, SHA-256 `8978ce306247321d08189f51132ec05c1861ad026c286e69e1bf78362236984b`
+- **Hop 4 (`POST /glow-gateway-4locks/complete`)**: `HTTP 200`, `status: COMPLETED`, `duplicate: false`, `credit: 0`, `receipt_sha256: c7fa6f89747249c86222c9ce0393a62d778c5d9726d990a0e0ac7b476600332c` (`622` bytes).
+- **Hop 5 (Sender `POST /glow-gateway-4locks/status`)**: `HTTP 200`, `status: COMPLETED`, `completed_at: 2026-12-21T13:53:31+00:00`, `credit: 0`, `qc_pass: true`, `file_sha256_match: true`.
+- **Hop 6 (Duplicate/replay `POST /glow-gateway-4locks/submit`)**: `HTTP 200`, `duplicate: true`, `job_id: JOB-5812f83b45b13c42`, `status: COMPLETED`, `receipt_hash_match: true`, `receipt_sha256_match: true`, **`render_count_after_replay: 1`**.
+
+### 9.6 Safety Invariants Preserved
+- `proj-5c839a280506` (customer project): untouched (blocked `403` at gateway).
+- Live `/glow-gateway/` route: untouched.
+- Live `main` branch: `df3ae5fb56abffff904aff95c2a113090a8d573f` (untouched).
+- Secrets/tokens: zero leaked.
+- Render credits spent: `0`.
+- **Scope caveat**: The 4-lock gateway is proven on the isolated external route `/glow-gateway-4locks/`; promoting those 4 locks into the existing live `/glow-gateway/` route and wiring `poller_hau_ky.py` to it remains a separate explicit decision for Bòo/Hya.
