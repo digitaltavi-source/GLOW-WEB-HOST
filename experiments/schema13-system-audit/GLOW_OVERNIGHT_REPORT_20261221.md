@@ -7,15 +7,22 @@
 **Kết quả thực thi đêm nay:** **Plan B executed — `real_render_invocations = 0`, `credit = 0`**
 **Lý do chuyển Plan B:** **`HOLD / CHƯA ĐỒNG THUẬN TRIO trên commit afc1e562`** (không tự chấm, không bịa đồng thuận)
 
-## 1. Bảng Trạng Thái Đồng Thuận Trio Trên `afc1e562`
+## 1. Bảng Trạng Thái Đồng Thuận Trio Trên `afc1e562` (Cập nhật lập trường thực tế của Geni)
 
 | Thành viên | Trạng thái thực tế đã nhận | Ghi chú |
 |---|---|---|
-| **Bòo** | Đã phát lệnh đêm | Không hỏi Bòo ban đêm; chỉ cho phép 1 job synthetic `0` credit khi Trio đồng thuận và đủ mọi gate |
-| **Hya** | **Chưa có verdict mới trên `afc1e562`** | Verdict gần nhất là trên `3733c895` (`PASS` integrated drill, `TECHNICAL 93`, `QUALITY 78`, `HOLD dựng thật`) |
-| **Kit** | **Chưa có sign-off mới trên `afc1e562`** | Chưa nhận xác nhận độc lập trên bằng chứng bổ sung `afc1e562` |
+| **Bòo** | Đã phát lệnh đêm | Không hỏi Bòo ban đêm; chỉ tiến hành khi có đồng thuận Trio |
+| **Geni** | **`ĐỒNG Ý CÓ ĐIỀU KIỆN`** | Nguyên văn bên dưới |
+| **Hya** | **CHƯA CHẤM ĐỘC LẬP** trên `afc1e562be9512431a371b12a29f1489e8231771` | Verdict thực tế gần nhất là trên `3733c895` (`PASS` integrated drill, `TECHNICAL 93`, `QUALITY 78`, `HOLD dựng thật`) |
+| **Kit** | **CHƯA CÓ Ý KIẾN MỚI** trên `afc1e562be9512431a371b12a29f1489e8231771` | Chưa nhận xác nhận mới trên 2 bằng chứng bổ sung |
 
-**Kết luận gate đồng thuận:** **`CHƯA ĐỒNG THUẬN`** → bắt buộc dừng trước render thật và chuyển sang **Plan B** (kiểm tra chéo read-only, đối chiếu SHA, chuẩn bị checklist sáng mai).
+### Nguyên văn lập trường của Geni (`ĐỒNG Ý CÓ ĐIỀU KIỆN`)
+- Giữ **`HOLD dựng thật`** cho đến khi 2 bằng chứng bổ sung (`afc1e562be9512431a371b12a29f1489e8231771`) được đóng lại VÀ **Hya chấm độc lập, xác nhận**.
+- Chỉ cho phép **tối đa MỘT lượt render synthetic `0` credit** khi TẤT CẢ điều kiện đều đạt và Trio đạt đồng thuận đầy đủ.
+- **Plan B của Geni**: đóng băng bộ SHA ứng viên (`worker_v21_candidate.py`, `gateway_v21_candidate.php`, `real_render_config_v21_isolated.json`), thực hiện kiểm tra cô lập cục bộ không render (`real_render_invocations = 0`, `credit = 0`), và tổng hợp hồ sơ **`FACT / OPEN / BLOCKER`** cho báo cáo sáng mai của Bòo.
+- **Quy tắc xoay ghế 3-strike**: nếu **cùng một lớp lỗi thất bại 3 lần** mà chưa đóng được, dừng ghế đó, chạy chẩn đoán độc lập, và xoay sang ghế dự phòng với **phạm vi hẹp và đúng 1 tiêu chí đóng duy nhất**.
+
+**Kết luận gate đồng thuận:** **`CHƯA ĐỒNG THUẬN ĐẦY ĐỦ`** (ý kiến đồng ý có điều kiện của Geni chưa đủ khi thiếu xác nhận độc lập của Hya trên `afc1e562` và đồng thuận đầy đủ của Trio) → thực thi **Plan B của Geni**, **`real_render_invocations = 0`**, **`credit = 0`**.
 
 ## 2. Đối Chiếu Byte-Level SHA-256 (Không Drift)
 
@@ -65,3 +72,24 @@
 
 - Bòo có muốn giữ ngưỡng `credit = 0` và chỉ chạy đúng 1 job synthetic trên `proj-d8701b44ad06` ngay sau khi Hya + Kit chốt `afc1e562`?
 - Bòo xác nhận nguồn cấp token phiên `127.0.0.1:8771` (chỉ nạp qua env khi chạy) để mở khóa bước gọi `render_preview_export` khi Trio đồng thuận?
+
+## 7. Hồ Sơ `FACT / OPEN / BLOCKER` Cho Báo Cáo Sáng Mai Của Bòo (Geni Plan B)
+
+### FACT (Đã xác minh byte-level / thực tế)
+- Bộ SHA ứng viên đã **đóng băng** và khớp byte-for-byte (`py_compile` PASS cục bộ, `real_render_invocations = 0`, `credit = 0`):
+  - `worker_v21_candidate.py`: `bb6a2316883afcd1d496fac6ee5b9c658fa138d4126c872194b0598cc47ae973`
+  - `gateway_v21_candidate.php`: `a7fe3fdcfa495b811058dd8f6c65d6a422b4f4a09592806a6779ca19d775fe15` (khớp Hostinger `/glow-gateway-4locks/index.php`)
+  - `real_render_config_v21_isolated.json`: `9be8ef7479fccc462ca208697c780f0361fe64489083a322e6b2bbce32000f96` (64 hex; prompt gốc in thiếu chữ số `6` cuối)
+- Conductor ops skill `07-glow-conductor-ops-single.md` khớp SHA-256 `4122a30a1df1658b0fa835becf6b00301b412be9c8da8b4f89ff4fe11593f225`.
+- Live `poller_hau_ky.py` byte-identical `d5097b6994750cc2660d36ed0a2f2b0616a9c85bf35b03919d0c392591557ee3`; live `/glow-gateway/` giữ nguyên `seq = 13`, `13` job (`11 COMPLETED`, `2 DEAD`); nhánh `main` giữ nguyên `df3ae5fb56abffff904aff95c2a113090a8d573f`.
+- Local Hậu Kỳ `127.0.0.1:8771` (read-only, zero render call): `GET /` `HTTP 200`, `GET /health` `HTTP 403` (`BAD_TOKEN` — đang chạy và khóa token phiên).
+- Geni đã gửi lập trường **`ĐỒNG Ý CÓ ĐIỀU KIỆN`** (đã ghi nguyên văn tại Mục 1).
+
+### OPEN (Cần chốt sáng mai)
+- Hya chấm độc lập và xác nhận 2 bằng chứng bổ sung trên commit `afc1e562be9512431a371b12a29f1489e8231771`.
+- Kit gửi ý kiến/sign-off mới trên commit `afc1e562be9512431a371b12a29f1489e8231771`.
+- Bòo xác nhận nguồn cấp token phiên `127.0.0.1:8771` qua biến môi trường (không commit) cho lượt synthetic `0` credit duy nhất sau khi Trio đồng thuận.
+
+### BLOCKER (Đang chặn render synthetic cuối)
+- **Thiếu đồng thuận Trio đầy đủ trên `afc1e562be9512431a371b12a29f1489e8231771`**: Geni chỉ đồng ý có điều kiện, Hya chưa chấm độc lập `afc1e562`, và Kit chưa có ý kiến mới trên `afc1e562`.
+- **Quy tắc xoay ghế 3-strike đang có hiệu lực**: nếu cùng một lớp lỗi thất bại 3 lần chưa đóng → dừng ghế, chẩn đoán độc lập, xoay sang ghế dự phòng với phạm vi hẹp và 1 tiêu chí đóng duy nhất.

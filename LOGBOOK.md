@@ -169,3 +169,9 @@
 - All 10 files in `integrated-candidate-v21/` verified byte-for-byte; noted prompt 63-char typo for `real_render_config_v21_isolated.json` (actual 64-char SHA-256 ends in `...000f96`).
 - Live `poller_hau_ky.py` (`d5097b6994750cc2660d36ed0a2f2b0616a9c85bf35b03919d0c392591557ee3`), Hostinger `/glow-gateway-4locks/index.php` (`a7fe3fdcfa495b811058dd8f6c65d6a422b4f4a09592806a6779ca19d775fe15`), and live `/glow-gateway/` (`seq = 13`, `11 COMPLETED`, `2 DEAD`) untouched.
 - Local Hậu Kỳ `127.0.0.1:8771` read-only check: `GET /` `HTTP 200`, `GET /health` `HTTP 403` (`BAD_TOKEN` — session-token-gated, up and listening).
+
+## 2026-12-21 — Cập Nhật Lập Trường Geni (`ĐỒNG Ý CÓ ĐIỀU KIỆN`) & Geni Plan B
+- Ghi nguyên văn lập trường **Geni**: `ĐỒNG Ý CÓ ĐIỀU KIỆN` — giữ `HOLD dựng thật` đến khi 2 bằng chứng bổ sung (`afc1e562be9512431a371b12a29f1489e8231771`) đóng và Hya chấm độc lập; chỉ tối đa 1 lượt render synthetic `0` credit khi đủ điều kiện & Trio đồng thuận; áp dụng **3-strike rotation rule**.
+- Trio trên `afc1e562`: Bòo (đã phát lệnh đêm), Geni (`ĐỒNG Ý CÓ ĐIỀU KIỆN`), Hya (`CHƯA CHẤM ĐỘC LẬP` — verdict gần nhất trên `3733c895`: `TECHNICAL 93`, `QUALITY 78`, `HOLD dựng thật`), Kit (`CHƯA CÓ Ý KIẾN MỚI`).
+- Đã thực thi **Geni Plan B**: đóng băng 3 SHA ứng viên (`bb6a2316...`, `a7fe3fdc...`, `9be8ef74...000f96`), kiểm tra `py_compile` cục bộ không render (`real_render_invocations = 0`, `credit = 0`), và bổ sung hồ sơ **`FACT / OPEN / BLOCKER`** vào `GLOW_OVERNIGHT_REPORT_20261221.md`.
+- Không chạm live, không merge `main` (`df3ae5fb56abffff904aff95c2a113090a8d573f`), không hỏi Bòo ban đêm.
