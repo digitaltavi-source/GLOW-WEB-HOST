@@ -1,0 +1,181 @@
+{
+  "receipt_type": "GLOW_VIDEO_HOST_NO_RENDER_PREFLIGHT_RECEIPT_V2_1",
+  "status": "HOLD duyệt dựng — chờ Hya kiểm chứng",
+  "self_scoring": false,
+  "generated_at_utc": "2026-12-21T15:44:51.453+00:00",
+  "repo": "digitaltavi-source/GLOW-WEB-HOST",
+  "branch": "sandbox",
+  "base_commit_sha": "13568c0c4dfb2162d164d9e214d86c6b377503d5",
+  "main_branch_untouched_sha": "df3ae5fb56abffff904aff95c2a113090a8d573f",
+  "hard_limits": {
+    "render_invocations": 0,
+    "credit": 0,
+    "live_jobs_submitted_claimed_or_completed": 0,
+    "live_gateway_modified_or_switched": false,
+    "deep_refactoring_performed": false,
+    "secrets_or_per_token_hashes_included": false,
+    "customer_data_included": false
+  },
+  "historical_job_id_verification": {
+    "source_file": "experiments/schema13-system-audit/GLOW_VIDEO_HOST_FINAL_PROOF_V21.md",
+    "source_commit": "13568c0c4dfb2162d164d9e214d86c6b377503d5",
+    "exact_post_t0_job_id_in_commit": "JOB-58e64cdf2f842248",
+    "exact_receipt_seq_in_commit": 2,
+    "exact_receipt_hash_in_commit": "ad6f6335b79aba59179b5efe54890f59f2acb16e485cd2a6f55b78ab12329b88",
+    "prompt_variant_noted": "JOB-58e6e4cdf82f8422",
+    "mismatch_explanation": "Prompt string had an extra 'e' and transposed/truncated suffix compared to the exact value JOB-58e64cdf2f842248 stored at lines 88 and 98 of commit 13568c0c4dfb2162d164d9e214d86c6b377503d5."
+  },
+  "section_1_pinned_worker_and_config": {
+    "local_worker_file": {
+      "path": "/home/vernon/glow/hostinger-gateway/poller_hau_ky.py",
+      "size_bytes": 9816,
+      "mode": "0o664",
+      "sha256": "d5097b6994750cc2660d36ed0a2f2b0616a9c85bf35b03919d0c392591557ee3",
+      "interpreter": "/usr/bin/python3",
+      "interpreter_version": "Python 3.14.4",
+      "working_dir_intended": "/home/vernon/glow/hostinger-gateway",
+      "env_var_names_only": [
+        "GLOW_G1_DATA",
+        "GLOW_GATEWAY_BASE",
+        "GLOW_GATEWAY_SECRET_FILE",
+        "GLOW_HAU_KY_DIR",
+        "GLOW_HAU_KY_MCP_CMD",
+        "GLOW_HAU_KY_TOKENS_FILE",
+        "GLOW_HAU_KY_URL",
+        "GLOW_POLLER_ID"
+      ],
+      "has_flock_lock": false,
+      "has_4locks_route_binding": false,
+      "has_live_gateway_default_ref": true,
+      "has_project_allowlist_proj_d8701b44ad06": false,
+      "has_single_job_id_pin": false,
+      "honest_gaps_no_refactor": [
+        "poller_hau_ky.py lacks flock duplicate-run locking",
+        "poller_hau_ky.py defaults reference live /glow-gateway instead of isolated /glow-gateway-4locks/",
+        "poller_hau_ky.py has no hardcoded allowlist for proj-d8701b44ad06 or single permitted job_id",
+        "poller_hau_ky.py does not yet pass isolated X-Glow-Principal-Token header (uses GLOW_GATEWAY_SECRET_FILE HMAC only)"
+      ]
+    },
+    "target_isolated_contract": {
+      "sole_endpoint": "/glow-gateway-4locks/",
+      "worker_principal_id": "hk-worker-01",
+      "worker_scope": "worker",
+      "project_allowlist": ["proj-d8701b44ad06"],
+      "credit_ceiling": 0,
+      "isolated_state_dir": "$HOME/.glow-gateway-4locks-state",
+      "isolated_principals_file": "$HOME/.glow-gateway-4locks-principals.json",
+      "render_disabled_env_var": "GLOW_GATEWAY_4LOCKS_RENDER_DISABLED=1"
+    },
+    "hostinger_live_pin_crosscheck": {
+      "gateway_index_php": {
+        "sha256": "a7fe3fdcfa495b811058dd8f6c65d6a422b4f4a09592806a6779ca19d775fe15",
+        "expected_sha256": "a7fe3fdcfa495b811058dd8f6c65d6a422b4f4a09592806a6779ca19d775fe15",
+        "matches_expected": true,
+        "size_bytes": 26269,
+        "mode": "0o644"
+      },
+      "gateway_htaccess": {
+        "sha256": "ef70a5635019bd745ac0d1fd402a9cf13ef5264cc250a8dcc88b5be79aa153b8",
+        "size_bytes": 139,
+        "mode": "0o644"
+      },
+      "isolated_principals_json": {
+        "sha256": "e3ae6d04664440c4bb9ec0ffdfc0b296f9cd0fa141c7889f296bd17a5c2c002a",
+        "expected_sha256": "e3ae6d04664440c4bb9ec0ffdfc0b296f9cd0fa141c7889f296bd17a5c2c002a",
+        "matches_expected": true,
+        "size_bytes": 987,
+        "mode": "0o600",
+        "location_class": "outside_webroot"
+      },
+      "isolated_state_json": {
+        "sha256": "9f337662a891c0cc11b29f5df0d98e0c4895c998f7fed336df32cde5fdbb2474",
+        "expected_sha256": "9f337662a891c0cc11b29f5df0d98e0c4895c998f7fed336df32cde5fdbb2474",
+        "matches_expected": true,
+        "size_bytes": 2277,
+        "mode": "0o600",
+        "location_class": "outside_webroot"
+      }
+    }
+  },
+  "section_2_single_synthetic_job_binding": {
+    "status": "PASS_ON_ISOLATED_STAGING_GATE_ONLY (gap: poller_hau_ky.py not yet wired with this gate)",
+    "sole_permitted_synthetic_job_id": "JOB-edf4b272bb4f19f8",
+    "submit_permitted_http": 200,
+    "poll_permitted_http": 200,
+    "poll_matched_sole_job_id": true,
+    "gateway_reject_unlisted_project": {
+      "http_status": 403,
+      "error": "PROJECT_NOT_ALLOWLISTED"
+    },
+    "worker_side_dry_run_gate_checks": {
+      "exact_permitted_job": { "accepted": true, "reason": "ACCEPT_DRY_RUN_NO_RENDER" },
+      "second_synthetic_job_id": { "accepted": false, "reason": "REJECT_JOB_ID_NOT_PERMITTED" },
+      "live_like_job_id": { "accepted": false, "reason": "REJECT_JOB_ID_NOT_PERMITTED" },
+      "unlisted_project": { "accepted": false, "reason": "REJECT_PROJECT_NOT_ALLOWLISTED" },
+      "live_route_rejected": { "accepted": false, "reason": "REJECT_ROUTE_NOT_ISOLATED" }
+    },
+    "isolated_staging_job_count_after": 1,
+    "live_counters_before": {
+      "seq": 13,
+      "total_jobs": 13,
+      "counts_by_status": { "COMPLETED": 11, "DEAD": 2 },
+      "canon_sha256": "03e40639fc5de3ec4c69afb4b34ca892d11105c718c3d0fd65d5703acea7893d"
+    },
+    "live_counters_after": {
+      "seq": 13,
+      "total_jobs": 13,
+      "counts_by_status": { "COMPLETED": 11, "DEAD": 2 },
+      "canon_sha256": "03e40639fc5de3ec4c69afb4b34ca892d11105c718c3d0fd65d5703acea7893d"
+    },
+    "live_canon_unchanged": true,
+    "isolated_real_state_unchanged": true
+  },
+  "section_3_zero_live_credentials_and_paths": {
+    "status": "PARTIAL_HONEST_GAP (isolated V2.1 perms & live rejection PASS; live poller_hau_ky.py still holds live defaults & lacks X-Glow-Principal-Token)",
+    "isolated_files_permissions": {
+      "isolated_principals_json_mode": "0o600",
+      "isolated_state_json_mode": "0o600",
+      "location_outside_webroot": true
+    },
+    "live_gateway_rejected_probe": {
+      "endpoint": "https://peachpuff-frog-205135.hostingersite.com/glow-gateway/poll",
+      "poller_id_sent": "hk-worker-01-isolated",
+      "signature_used": "invalid_zeroed_64_hex",
+      "http_status": 401,
+      "response_error": "BAD_SIGNATURE",
+      "rejected_before_claim": true,
+      "live_canon_unchanged": true
+    }
+  },
+  "section_4_recovery_drill_harness_and_rerun_log": {
+    "label": "FRESH_RERUN (luot chay lai — NOT original deleted /tmp log from commit 13568c0c4dfb2162d164d9e214d86c6b377503d5)",
+    "harness_path": "experiments/schema13-system-audit/evidence/recovery_t0_wal_harness.py",
+    "harness_sha256": "3e722839e1213079a3ceaf24d76e5b6fdbd5cf69a34cfce4d91156d5aba08855",
+    "redacted_log_path": "experiments/schema13-system-audit/evidence/recovery_t0_wal_log.txt",
+    "redacted_log_sha256": "6ea190c9811adbbdf3545c6dbb11dc43d20a334856450ffd5f54c8a003a1d269",
+    "command": "ssh -p 65002 -i ~/.ssh/hostinger_glow -o BatchMode=yes -o ConnectTimeout=10 u657408691@195.35.62.38 'python3 -' < experiments/schema13-system-audit/evidence/recovery_t0_wal_harness.py",
+    "rerun_results": {
+      "t0_timestamp": "2026-12-21T15:44:24.375+00:00",
+      "t0_sha256": "19ff75499d711fafd3b6b7010b167162917ae7d858662d2acbdd3ac4fdf4c6e8",
+      "pre_t0_job_id": "JOB-b6ae389b6a5292a3",
+      "post_t0_job_id": "JOB-5ae21acbda115c8a",
+      "post_t0_receipt_seq": 2,
+      "post_t0_receipt_hash": "4cc5d1ef36c9625d1c2e7e5dac985803f67c3fd3a3ccbb197287e8fa6eaa3ae6",
+      "receipt_unchanged": true,
+      "rto_to_health_ms": 148.39,
+      "rto_to_owner_status_ms": 292.4,
+      "rpo_lost_receipts": 0,
+      "post_recovery_poll_job": null,
+      "replay_submit_duplicate": true,
+      "duplicate_receipt_count": 0
+    },
+    "prior_commit_reference": {
+      "commit": "13568c0c4dfb2162d164d9e214d86c6b377503d5",
+      "t0_sha256": "b1dc83ae4bcfdda4a98e36123965eeef24be1b617d300d36ef5398ac4e88aef2",
+      "post_t0_job_id": "JOB-58e64cdf2f842248",
+      "post_t0_receipt_seq": 2,
+      "post_t0_receipt_hash": "ad6f6335b79aba59179b5efe54890f59f2acb16e485cd2a6f55b78ab12329b88"
+    }
+  },
+  "staging_cleaned": true
+}

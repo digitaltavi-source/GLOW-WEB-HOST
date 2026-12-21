@@ -1,0 +1,39 @@
+# GLOW Video Host V2.1 — T0 + WAL/Journal Recovery Drill Log
+# Label: FRESH_RERUN (luot chay lai — NOT original deleted /tmp log from commit 13568c0c4dfb2162d164d9e214d86c6b377503d5)
+# Command: ssh -p 65002 -i ~/.ssh/hostinger_glow -o BatchMode=yes -o ConnectTimeout=10 u657408691@195.35.62.38 'python3 -' < experiments/schema13-system-audit/evidence/recovery_t0_wal_harness.py
+# Harness-SHA256: 3e722839e1213079a3ceaf24d76e5b6fdbd5cf69a34cfce4d91156d5aba08855
+# Ran-At-UTC: 2026-12-21T15:44:23.817Z
+# Redaction: ZERO tokens, ZERO per-token hashes, ZERO secrets, ZERO customer data.
+---
+{
+  "run_label": "FRESH_RERUN (luot chay lai - not original deleted /tmp log)",
+  "render_invocations": 0,
+  "credit": 0,
+  "gateway_index_php_sha256": "a7fe3fdcfa495b811058dd8f6c65d6a422b4f4a09592806a6779ca19d775fe15",
+  "t0_timestamp": "2026-12-21T15:44:24.375+00:00",
+  "t0_sha256": "19ff75499d711fafd3b6b7010b167162917ae7d858662d2acbdd3ac4fdf4c6e8",
+  "pre_t0_job_id": "JOB-b6ae389b6a5292a3",
+  "post_t0_job_id": "JOB-5ae21acbda115c8a",
+  "post_t0_receipt_seq_before": 2,
+  "post_t0_receipt_hash_before": "4cc5d1ef36c9625d1c2e7e5dac985803f67c3fd3a3ccbb197287e8fa6eaa3ae6",
+  "post_t0_receipt_seq_after": 2,
+  "post_t0_receipt_hash_after": "4cc5d1ef36c9625d1c2e7e5dac985803f67c3fd3a3ccbb197287e8fa6eaa3ae6",
+  "receipt_unchanged": true,
+  "recovery_start": "2026-12-21T15:44:24.981+00:00",
+  "health_200_at": "2026-12-21T15:44:25.129+00:00",
+  "owner_status_200_at": "2026-12-21T15:44:25.273+00:00",
+  "rto_to_health_ms": 148.39,
+  "rto_to_owner_status_ms": 292.4,
+  "rpo_lost_receipts": 0,
+  "health_status": 200,
+  "owner_status_code": 200,
+  "post_recovery_poll_status": 200,
+  "post_recovery_poll_job": null,
+  "replay_submit_status": 200,
+  "replay_submit_duplicate": true,
+  "replay_submit_job_id": "JOB-5ae21acbda115c8a",
+  "replay_submit_receipt_seq": 2,
+  "replay_submit_receipt_hash": "4cc5d1ef36c9625d1c2e7e5dac985803f67c3fd3a3ccbb197287e8fa6eaa3ae6",
+  "total_jobs_after_recovery": 2,
+  "duplicate_receipt_count": 0
+}

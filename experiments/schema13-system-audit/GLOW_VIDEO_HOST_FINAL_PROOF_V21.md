@@ -126,3 +126,23 @@ Direct read-only inspection of live `$HOME/.glow-gateway-state/state.json` (`seq
 - Zero renders (`render_invocations = 0`), zero credits (`credit = 0`), zero customer data.
 - `main` branch untouched at `df3ae5fb56abffff904aff95c2a113090a8d573f`.
 - Status remains **`HOLD — chờ Hya kiểm chứng`**.
+
+---
+
+## No-Render Preflight Receipt Addendum (`HOLD duyệt dựng — chờ Hya kiểm chứng`)
+
+- **Structured receipt**: `experiments/schema13-system-audit/evidence/preflight-no-render-receipt-v21.json`
+- **Recovery harness (reproducible)**: `experiments/schema13-system-audit/evidence/recovery_t0_wal_harness.py` (SHA-256 `3e722839e1213079a3ceaf24d76e5b6fdbd5cf69a34cfce4d91156d5aba08855`)
+- **Recovery redacted log (`FRESH_RERUN / lượt chạy lại`)**: `experiments/schema13-system-audit/evidence/recovery_t0_wal_log.txt` (SHA-256 `6ea190c9811adbbdf3545c6dbb11dc43d20a334856450ffd5f54c8a003a1d269`)
+- **Exact historical `job_id` verification (commit `13568c0c4dfb2162d164d9e214d86c6b377503d5`, lines 88 & 98)**: **`JOB-58e64cdf2f842248`** (`receipt_seq = 2`, `receipt_hash = ad6f6335b79aba59179b5efe54890f59f2acb16e485cd2a6f55b78ab12329b88`). The variant `JOB-58e6e4cdf82f8422` in the review prompt contains an extra `e` and truncated/transposed suffix.
+- **Hostinger pin cross-check (NO drift)**:
+  - `/glow-gateway-4locks/index.php`: `a7fe3fdcfa495b811058dd8f6c65d6a422b4f4a09592806a6779ca19d775fe15` (`MATCH`)
+  - `$HOME/.glow-gateway-4locks-principals.json` (`0o600`, outside webroot): `e3ae6d04664440c4bb9ec0ffdfc0b296f9cd0fa141c7889f296bd17a5c2c002a` (`MATCH`)
+  - `$HOME/.glow-gateway-4locks-state/state.json` (`0o600`, outside webroot): `9f337662a891c0cc11b29f5df0d98e0c4895c998f7fed336df32cde5fdbb2474` (`MATCH`)
+- **Local worker (`poller_hau_ky.py`) honest gaps (NO refactoring performed)**:
+  - File: `/home/vernon/glow/hostinger-gateway/poller_hau_ky.py` (`9816` B, `0o664`, SHA-256 `d5097b6994750cc2660d36ed0a2f2b0616a9c85bf35b03919d0c392591557ee3`, `Python 3.14.4`).
+  - Lacks `flock` duplicate-run lock (`has_flock_lock = false`).
+  - Defaults reference live `/glow-gateway` instead of isolated `/glow-gateway-4locks/`.
+  - Lacks hardcoded `proj-d8701b44ad06` / single-`job_id` allowlist pin and `X-Glow-Principal-Token` header support.
+- **Section 2 isolated staging binding proof (`JOB-edf4b272bb4f19f8`, `render_invocations = 0`)**: exact permitted job accepted (`ACCEPT_DRY_RUN_NO_RENDER`), 2nd synthetic & live-like `job_id` rejected before claim (`REJECT_JOB_ID_NOT_PERMITTED`), unlisted project rejected by gateway (`403 PROJECT_NOT_ALLOWLISTED`) and gate (`REJECT_PROJECT_NOT_ALLOWLISTED`), live route rejected (`REJECT_ROUTE_NOT_ISOLATED`). Live `/glow-gateway/` rejected probe: `HTTP 401 BAD_SIGNATURE` before claim; canonical `(seq=13, total=13, canon_sha256=03e40639fc5de3ec4c69afb4b34ca892d11105c718c3d0fd65d5703acea7893d)` unchanged.
+- **Section 4 fresh re-run (`lượt chạy lại`)**: `T0 = 19ff75499d711fafd3b6b7010b167162917ae7d858662d2acbdd3ac4fdf4c6e8`, `post_t0_job_id = JOB-5ae21acbda115c8a` (`receipt_seq = 2`, `receipt_hash = 4cc5d1ef36c9625d1c2e7e5dac985803f67c3fd3a3ccbb197287e8fa6eaa3ae6`), **RTO to `/health` 200 = `148.39 ms`**, **RTO to owner `/status` 200 = `292.40 ms`**, **RPO = `0`**, post-recovery `/poll = null`, replay `/submit` `duplicate = true`, `duplicate_receipt_count = 0`.
