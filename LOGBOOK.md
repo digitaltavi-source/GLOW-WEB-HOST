@@ -46,3 +46,8 @@
 - `src/server.ts` untouched; `main` untouched (`df3ae5fb56abffff904aff95c2a113090a8d573f`).
 - SHA256: `src/system-audit.ts` `5eaf0627517ed9bdcd6c8feb886c7445522aaa6eea208ec325c9be6fdbb99c1c`, `tests/system-audit.test.ts` `30b3bdd04455441763993c7d714312f20d9fe126634e6cee3392c4e8fba97f2b`.
 - No self-scoring (`SELF_REVIEW != INDEPENDENT_AUDIT`). Ready for Hya re-audit via Kit.
+
+### 2026-12-21 — Read-only Measurement & Legacy vs CapCut Comparison (`GLOW-WEB-HOST` `sandbox`, base `22a3ae759623c291a248f5f0efc453702e3ad726`)
+- Strictly read-only measurement on `vernon-MS-7E24` at `2026-12-21T10:51:39Z`: zero code changes (`src/`, `tests/`, `dist/`, `.py`, `.ts` untouched), zero writes, zero customer data, zero credits.
+- Key findings: Hậu Kỳ local `127.0.0.1:8771` is DOWN (`EXIT=7`, `poller_hau_ky.log` shows `hau_ky_down_skip_poll`); no local `/mcp-v2` HTTP server listening; `queue_watcher.py` runs every 2m (`triggered=0`) monitoring 4/6 queues (`sop` and `v3b` unmonitored), `mcp-queue-v2` has `1` job stuck in `claimed` since `2026-12-20T01:02:53Z`.
+- Added `experiments/schema13-system-audit/LEGACY_VS_CAPCUT_COMPARISON.md` covering all 10 required criteria with exact historical Hya scores and explicit `unmeasured` labels. No self-scoring.
