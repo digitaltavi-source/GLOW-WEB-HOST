@@ -1,0 +1,46 @@
+# Point 2 Redacted Log — Post-Recovery Chain Head Alignment & Next Receipt Continuity
+ran_at_utc=2026-12-21T16:16:54.871+00:00
+single_pinned_worker_sha256=06c6fa84cba107828977e801020b54aba460c3fae5a0a4dc5ba8249491b4a77c
+single_pinned_config_sha256=69a03caf51e6d59b915976592bd88fb5772811c4cba3c53f5cc08d66fd11ee2c
+gateway_index_php_sha256=a7fe3fdcfa495b811058dd8f6c65d6a422b4f4a09592806a6779ca19d775fe15
+principals_json_sha256=e3ae6d04664440c4bb9ec0ffdfc0b296f9cd0fa141c7889f296bd17a5c2c002a
+live_poller_sha256_after=d5097b6994750cc2660d36ed0a2f2b0616a9c85bf35b03919d0c392591557ee3 (byte_identical=True)
+execution_env=Hostinger PHP 8.3.38 /usr/bin/php-cgi (isolated staging copy)
+real_render_invocations=0
+credit=0
+
+[RECOVERY_AND_ALIGNMENT]
+input_snapshot_sha256=44225e1b45d274ff85d88d34118646c19ae667038fa46e39bdd0a97a9b209baf
+input_wal_sha256=a056a67bfe75a3929f44829f45f84dad2ae5c57508445e414e06b7118cd095f6
+recovered_state_sha256=b549939f7808fbe8de89606f3ba49da0b44380bcb903db036d09302b66a0603c
+head_seq=1 head_last_hash=78d0e3b27a719f2d2a5060092c9e0459185f904a759593f2aa69f82e31cc21e8
+journal_seq=1 journal_last_hash=78d0e3b27a719f2d2a5060092c9e0459185f904a759593f2aa69f82e31cc21e8
+state_seq=1 state_last_hash=78d0e3b27a719f2d2a5060092c9e0459185f904a759593f2aa69f82e31cc21e8
+chain_head_aligned=True
+recovered_job_count=2
+
+[NEXT_RECEIPT_CONTINUITY]
+next_job_id=JOB-p2-next-receipt-002
+next_receipt_seq=2 (seq_equals_head_plus_1=True)
+next_receipt_prev_hash=78d0e3b27a719f2d2a5060092c9e0459185f904a759593f2aa69f82e31cc21e8 (prev_hash_equals_recovered_head=True)
+next_receipt_hash=12d88966efe6e4aedd8a128ae023810f20353325fc44165a0fdc7fbb0af18567
+replay_duplicate=True replay_same_hash=True
+full_chain_verify_seq=2 full_chain_verify_last_hash=12d88966efe6e4aedd8a128ae023810f20353325fc44165a0fdc7fbb0af18567
+
+[POST_RECOVERY_STAGING_CHECKS]
+owner_lookup_http=200 status=COMPLETED
+non_owner_lookup_http=403 error=STATUS_ACCESS_DENIED
+post_recovery_poll_job=None
+replay_submit_duplicate=True
+
+[COUNTERS_BEFORE_AFTER]
+live_before={"canon_sha256": "03e40639fc5de3ec4c69afb4b34ca892d11105c718c3d0fd65d5703acea7893d", "counts": {"COMPLETED": 11, "DEAD": 2}, "seq": 13, "total_jobs": 13}
+live_after={"canon_sha256": "03e40639fc5de3ec4c69afb4b34ca892d11105c718c3d0fd65d5703acea7893d", "counts": {"COMPLETED": 11, "DEAD": 2}, "seq": 13, "total_jobs": 13}
+live_unchanged=True
+iso_state_unchanged=True
+
+[VERIFIED_JOURNAL_JSONL]
+{"approvals":[{"approval_id":"APR-dc5c1407cf10591a","approver_auth_at":"2026-12-21T16:16:53+00:00","approver_id":"hk-approver-01","approver_role":"approver","created_at":"2026-12-21T16:16:53+00:00","credit_ceiling":0,"expires_at":"2026-12-21T16:21:53+00:00","idempotency_key":"p2-post-t0-001","job_id":null,"plan_hash":"f15c194de49210a64bc44b4d7ec32a36e21f18af6bc925a74d64553442320223","project_id":"proj-d8701b44ad06","used":true,"used_at":"2026-12-21T16:16:53+00:00","used_by_job_id":"JOB-ce025921182ab432"}],"event":"JOB_COMPLETED_WAL","hash":"78d0e3b27a719f2d2a5060092c9e0459185f904a759593f2aa69f82e31cc21e8","job":{"approval_id":"APR-dc5c1407cf10591a","approver_auth_at":"2026-12-21T16:16:53+00:00","approver_id":"hk-approver-01","approver_role":"approver","body_hash":"7d2de5f921b17d2db5841768b53b3ceef17443adebc7f7d063ba411ed9e33a49","claimed_at":"2026-12-21T16:16:54+00:00","completed_at":"2026-12-21T16:16:54+00:00","created_at":"2026-12-21T16:16:53+00:00","factory":"hau-ky","idempotency_key":"p2-post-t0-001","job_id":"JOB-ce025921182ab432","payload":{"approval_id":"APR-dc5c1407cf10591a","plan_hash":"f15c194de49210a64bc44b4d7ec32a36e21f18af6bc925a74d64553442320223","project_id":"proj-d8701b44ad06","proposer_id":"hk-proposer-01"},"plan_hash":"f15c194de49210a64bc44b4d7ec32a36e21f18af6bc925a74d64553442320223","prev_hash":"46232df9ff4839f9b5ba94e1500c5c17dd3bbe50da25a2e53f8be356f9f5bb92","proposer_auth_at":"2026-12-21T16:16:53+00:00","proposer_id":"hk-proposer-01","proposer_role":"proposer","proposer_scopes":["propose","submit"],"receipt_hash":"2b961b4c6de59466bb371f3be161b3d8bb1dc7fe70de42ebd37f04d2fcfc997a","receipt_seq":2,"render_disabled":true,"result":{"credit":0,"file":{"bytes":67,"content_b64":"eyJyZWFsX3JlbmRlcl9pbnZvY2F0aW9ucyI6IDAsICJzeW50aGV0aWMiOiB0cnVlLCAidGFnIjogInAyLXBvc3QifQ==","name":"p2-post.json","sha256":"f10964cc9b87170a6e83b0f273e7df1140ce5395c4b4e983a3cb81868e58bd2a"},"qc":{"export_sha256":"f10964cc9b87170a6e83b0f273e7df1140ce5395c4b4e983a3cb81868e58bd2a","frame_diff":0,"frames_checked":510,"frames_total":510,"pass":true,"preview_sha256":"f10964cc9b87170a6e83b0f273e7df1140ce5395c4b4e983a3cb81868e58bd2a","ssim":0.9992},"real_render_invocations":0,"receipt":{"credit":0,"job_id":"JOB-ce025921182ab432","stub":true}},"status":"COMPLETED","step":"HAU_KY_FACTORY_RENDER","worker_auth_at":"2026-12-21T16:16:54+00:00","worker_id":"hk-worker-01","worker_role":"worker","worker_scopes":["worker"]},"job_id":"JOB-ce025921182ab432","prev_hash":"0000000000000000000000000000000000000000000000000000000000000000","seq":1,"ts_utc":"2026-12-21T16:16:54.254+00:00"}
+{"event":"RECEIPT_ISSUED","hash":"12d88966efe6e4aedd8a128ae023810f20353325fc44165a0fdc7fbb0af18567","job_id":"JOB-p2-next-receipt-002","meta":{"credit":0,"project_id":"proj-d8701b44ad06","real_render_invocations":0},"prev_hash":"78d0e3b27a719f2d2a5060092c9e0459185f904a759593f2aa69f82e31cc21e8","seq":2,"ts_utc":"2026-12-21T16:16:54.259+00:00"}
+
+[SECRETS_REDACTION_CHECK] tokens=0 secrets=0 per_token_hashes=0 customer_data=0

@@ -1,0 +1,43 @@
+# Point 1 Redacted Log — Single Approval-Bound Job, Durable Write-Ahead Intent, Lost-Response -> HOLD_UNCERTAIN Reconcile
+ran_at_utc=2026-12-21T16:16:54.871+00:00
+single_pinned_worker_sha256=06c6fa84cba107828977e801020b54aba460c3fae5a0a4dc5ba8249491b4a77c
+single_pinned_config_sha256=69a03caf51e6d59b915976592bd88fb5772811c4cba3c53f5cc08d66fd11ee2c
+live_poller_sha256_after=d5097b6994750cc2660d36ed0a2f2b0616a9c85bf35b03919d0c392591557ee3 (byte_identical=True)
+execution_env=vernon-MS-7E24 loopback HTTP stub (Hostinger shared shell blocks loopback TCPServer with Errno 111)
+real_render_invocations=0
+credit=0
+permitted_job_id=JOB-single-bound-p1
+approval_id=APR-p1-bound-001
+attempt_id=ATT-p1-bound-0001
+
+[STORE_GUARD]
+single_job_store_pass: ok=True exit=0 msg=SINGLE_PERMITTED_JOB_ONLY
+extra_job_store_rejected_before_claim: ok=False exit=41 msg=STORE_HAS_EXTRA_OR_UNPERMITTED_JOBS
+
+[RUN_1_LOST_RESPONSE]
+exit_code=42 status=HOLD_UNCERTAIN
+intent_seq=1 intent_hash=8a93e0a7b139f8922b25af3f91f9b6128d00bce23ab3f8836ade5e2b8e02c40f
+journal_seq=2 journal_hash=b9c690633481fbed0d0851045fead9079ce52797866d1595e21ff40d25a25c16
+complete_called=False stub_call_count=1
+
+[RUN_2_RESTART_STILL_UNCERTAIN]
+exit_code=42 status=HOLD_UNCERTAIN
+rerender_called=False complete_called=False
+journal_seq=3 journal_hash=cf485646716ea2903855654a8f13cad501e2ef958fef5ee727014f0e612f4b4b
+stub_call_count=1
+
+[RUN_3_RECONCILE_DEFINITE_OUTCOME]
+exit_code=0 status=RECONCILED_WITHOUT_RERENDER
+final_outcome=COMPLETED rerender_called=False
+journal_seq=4 journal_hash=907f99ffc72c63ea102a8e743462ff0667dd414137b173ff0b0a79e91fa1d2fb
+stub_call_count=1
+
+[VERIFIED_JOURNAL_JSONL]
+journal_verified_seq=4
+journal_last_hash=907f99ffc72c63ea102a8e743462ff0667dd414137b173ff0b0a79e91fa1d2fb
+{"event":"WRITE_AHEAD_INTENT","hash":"8a93e0a7b139f8922b25af3f91f9b6128d00bce23ab3f8836ade5e2b8e02c40f","job_id":"JOB-single-bound-p1","meta":{"approval_id":"APR-p1-bound-001","attempt_id":"ATT-p1-bound-0001","credit_ceiling":0,"plan_hash":"dd3cc654c45d961893b545b17f2913c292363af63c63034b478e1ebac3ef964f"},"prev_hash":"0000000000000000000000000000000000000000000000000000000000000000","seq":1,"ts_utc":"2026-12-21T16:16:49.841+00:00"}
+{"event":"HOLD_UNCERTAIN","hash":"b9c690633481fbed0d0851045fead9079ce52797866d1595e21ff40d25a25c16","job_id":"JOB-single-bound-p1","meta":{"approval_id":"APR-p1-bound-001","attempt_id":"ATT-p1-bound-0001","complete_called":false,"reason":"TimeoutError","rerender_called":false},"prev_hash":"8a93e0a7b139f8922b25af3f91f9b6128d00bce23ab3f8836ade5e2b8e02c40f","seq":2,"ts_utc":"2026-12-21T16:16:50.202+00:00"}
+{"event":"HOLD_UNCERTAIN","hash":"cf485646716ea2903855654a8f13cad501e2ef958fef5ee727014f0e612f4b4b","job_id":"JOB-single-bound-p1","meta":{"approval_id":"APR-p1-bound-001","attempt_id":"ATT-p1-bound-0001","complete_called":false,"queried_status":"UNKNOWN","rerender_called":false},"prev_hash":"b9c690633481fbed0d0851045fead9079ce52797866d1595e21ff40d25a25c16","seq":3,"ts_utc":"2026-12-21T16:16:50.206+00:00"}
+{"event":"RECONCILE_FINAL_OUTCOME_RECORDED","hash":"907f99ffc72c63ea102a8e743462ff0667dd414137b173ff0b0a79e91fa1d2fb","job_id":"JOB-single-bound-p1","meta":{"approval_id":"APR-p1-bound-001","attempt_id":"ATT-p1-bound-0001","final_outcome":"COMPLETED","rerender_called":false},"prev_hash":"cf485646716ea2903855654a8f13cad501e2ef958fef5ee727014f0e612f4b4b","seq":4,"ts_utc":"2026-12-21T16:16:50.209+00:00"}
+
+[SECRETS_REDACTION_CHECK] tokens=0 secrets=0 per_token_hashes=0 customer_data=0
