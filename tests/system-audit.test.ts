@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync,rmSync} from 'node:fs';
+import {closeSync,mkdtempSync,openSync,readFileSync,rmSync,unlinkSync,writeFileSync} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
@@ -221,3 +221,134 @@ test('schemas validate core report, tool input, and lookup keys',()=>{
  assert.ok(GetSystemAuditSchema.safeParse({receipt_ref:'a'.repeat(64)}).success);
  assert.equal(GetSystemAuditSchema.safeParse({}).success,false);
 });
+
+test('Invariant #1 post-writer lost-response/error persists pending_reconcile and restart never re-invokes writer',withTempStore(async dir=>{
+ let writerCalls=0;
+ const token=makeApproval();
+
+ // Instance 1: writer executes (side effect occurs), then response is lost before receipt commit.
+ const run1=createSystemAuditExecutor(async()=>{
+  writerCalls++;
+  // Simulate that intent record is ALREADY durably written on disk before writer runs.
+  const preState=JSON.parse(readFileSync(path.join(dir,'store.json'),'utf8')) as {jobs:Record<string,{state:string}>};
+  const preJobs=Object.values(preState.jobs);
+  assert.equal(preJobs.length,1);
+  assert.equal(preJobs[0]!.state,'in_flight');
+  throw Error('SIMULATED_LOST_RESPONSE_AFTER_WRITE');
+ },{storeDir:dir,trustedIssuers:TRUSTED_ISSUERS});
+
+ await assert.rejects(
+  run1(auth,{...baseReport,idempotency_key:'idem-crash-1',approval_token:token,connector_options:{budget_cap:0}}),
+  /RECONCILIATION_REQUIRED/
+ );
+ assert.equal(writerCalls,1);
+
+ const afterFail=JSON.parse(readFileSync(path.join(dir,'store.json'),'utf8')) as {jobs:Record<string,{state:string}>};
+ const jobsAfterFail=Object.values(afterFail.jobs);
+ assert.equal(jobsAfterFail.length,1);
+ assert.equal(jobsAfterFail[0]!.state,'pending_reconcile');
+ assert.deepEqual(run1.diskCounts(),{jobs_count:1,idem_keys_count:1,business_keys_count:1,receipts_count:0,audits_count:0});
+
+ // Instance 2 (simulated process restart): resend with same idempotency_key AND different key.
+ const run2=createSystemAuditExecutor(async()=>{
+  writerCalls++;
+  return makeBackendResponse();
+ },{storeDir:dir,trustedIssuers:TRUSTED_ISSUERS});
+
+ await assert.rejects(
+  run2(auth,{...baseReport,idempotency_key:'idem-crash-1',approval_token:token,connector_options:{budget_cap:0}}),
+  /RECONCILIATION_REQUIRED/
+ );
+ await assert.rejects(
+  run2(auth,{...baseReport,idempotency_key:'idem-crash-2',approval_token:token,connector_options:{budget_cap:0}}),
+  /RECONCILIATION_REQUIRED/
+ );
+ assert.equal(writerCalls,1);
+ assert.deepEqual(run2.diskCounts(),{jobs_count:1,idem_keys_count:1,business_keys_count:1,receipts_count:0,audits_count:0});
+}));
+
+test('Invariant #1 hard crash leaving in_flight intent on disk holds on restart with 0 duplicate writes',withTempStore(async dir=>{
+ let writerCalls=0;
+ const token=makeApproval();
+
+ const run1=createSystemAuditExecutor(async()=>{
+  writerCalls++;
+  const preState=JSON.parse(readFileSync(path.join(dir,'store.json'),'utf8')) as {jobs:Record<string,{state:string}>};
+  const preJobs=Object.values(preState.jobs);
+  assert.equal(preJobs.length,1);
+  assert.equal(preJobs[0]!.state,'in_flight');
+  throw Error('SIMULATED_CRASH_BEFORE_RECEIPT');
+ },{storeDir:dir,trustedIssuers:TRUSTED_ISSUERS});
+
+ await assert.rejects(
+  run1(auth,{...baseReport,idempotency_key:'idem-hard-crash',approval_token:token,connector_options:{budget_cap:0}}),
+  /RECONCILIATION_REQUIRED/
+ );
+ // Rewrite job state directly to in_flight to simulate SIGKILL before pending_reconcile catch handler ran.
+ const storePath=path.join(dir,'store.json');
+ const disk=JSON.parse(readFileSync(storePath,'utf8')) as {jobs:Record<string,{state:string}>};
+ for(const job of Object.values(disk.jobs))job.state='in_flight';
+ writeFileSync(storePath,JSON.stringify(disk,null,2)+'\n','utf8');
+
+ const run2=createSystemAuditExecutor(async()=>{
+  writerCalls++;
+  return makeBackendResponse();
+ },{storeDir:dir,trustedIssuers:TRUSTED_ISSUERS});
+
+ await assert.rejects(
+  run2(auth,{...baseReport,idempotency_key:'idem-hard-crash',approval_token:token,connector_options:{budget_cap:0}}),
+  /RECONCILIATION_REQUIRED/
+ );
+ assert.equal(writerCalls,1);
+ assert.deepEqual(run2.diskCounts(),{jobs_count:1,idem_keys_count:1,business_keys_count:1,receipts_count:0,audits_count:0});
+}));
+
+test('Invariant #2 approval valid before lock wait but expired at write point inside lock rejects with 0 writes',withTempStore(async dir=>{
+ let clock=Math.floor(Date.now()/1000);
+ let writerCalls=0;
+ const token=makeApproval({now:clock,ttl_seconds:30});
+ const run=createSystemAuditExecutor(async()=>{
+  writerCalls++;
+  return makeBackendResponse();
+ },{storeDir:dir,trustedIssuers:TRUSTED_ISSUERS,now:()=>clock});
+
+ // Hold lock to force execute() to wait across approval expiration.
+ const lockPath=path.join(dir,'store.json.lock');
+ const fd=openSync(lockPath,'wx',0o600);
+ const pending=run(auth,{...baseReport,idempotency_key:'idem-lock-expire',approval_token:token,connector_options:{budget_cap:0}});
+
+ await new Promise(r=>setTimeout(r,30));
+ // Advance clock past approval TTL while waiting on lock (auth token remains valid).
+ clock+=60;
+ closeSync(fd);
+ unlinkSync(lockPath);
+
+ await assert.rejects(pending,/APPROVAL_EXPIRED/);
+ assert.equal(writerCalls,0);
+ assert.deepEqual(run.diskCounts(),{jobs_count:0,idem_keys_count:0,business_keys_count:0,receipts_count:0,audits_count:0});
+}));
+
+test('Invariant #2 approval valid before AND at write point writes exactly once',withTempStore(async dir=>{
+ let clock=Math.floor(Date.now()/1000);
+ let writerCalls=0;
+ const token=makeApproval({now:clock,ttl_seconds:30});
+ const run=createSystemAuditExecutor(async()=>{
+  writerCalls++;
+  return makeBackendResponse();
+ },{storeDir:dir,trustedIssuers:TRUSTED_ISSUERS,now:()=>clock});
+
+ const lockPath=path.join(dir,'store.json.lock');
+ const fd=openSync(lockPath,'wx',0o600);
+ const pending=run(auth,{...baseReport,idempotency_key:'idem-lock-valid',approval_token:token,connector_options:{budget_cap:0}});
+
+ await new Promise(r=>setTimeout(r,30));
+ // Advance clock, but still strictly within approval TTL (10 < 30).
+ clock+=10;
+ closeSync(fd);
+ unlinkSync(lockPath);
+
+ const out=await pending;
+ assert.equal(out.replayed,false);
+ assert.equal(writerCalls,1);
+ assert.deepEqual(run.diskCounts(),{jobs_count:1,idem_keys_count:1,business_keys_count:1,receipts_count:1,audits_count:1});
+}));

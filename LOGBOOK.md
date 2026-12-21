@@ -21,3 +21,11 @@
   - `node --test dist/tests/system-audit.test.js`: **8/8 PASS** (`130.44ms`, `EXIT_SYSTEM_AUDIT_TEST=0`)
   - `node --test dist/tests/*.test.js`: **153/153 PASS** (`956.65ms`, `EXIT_FULL_TEST=0`)
 - **Trạng thái bàn giao:** KHÔNG tự chấm — chờ Hya tái audit qua Kit.
+
+### 2026-12-21 — Invariant #1 & #2 Root-Cause Fixes (`GLOW-WEB-HOST` `sandbox`, base `d511826fbe2f421402d81b409a50538c49b15aa2`)
+- Fixed Invariant #1: atomic durable `in_flight` intent persisted on disk before `write(...)`; post-intent writer/commit failures transition to `pending_reconcile` (never rolled back); resend/restart on `in_flight`/`pending_reconcile`/unknown holds with `RECONCILIATION_REQUIRED` and 0 duplicate writes (tested for both same `idempotency_key` and different key matching `business_key`, plus simulated SIGKILL leaving `in_flight` on disk).
+- Fixed Invariant #2: re-read `nowAtWritePoint = nowFn()` inside `store.withLock(...)` immediately before persisting `in_flight` intent and invoking `write(...)`; re-verify actor & approval expiry/scope/`budget_cap === 0`; expired-at-write-point rejects with `APPROVAL_EXPIRED`, 0 writes, 0 receipts, no `in_flight` record left behind; already-committed receipt lookup/replay remains valid after expiry.
+- `src/server.ts` untouched; `main` untouched (`df3ae5fb56abffff904aff95c2a113090a8d573f`).
+- Build/tests on `vernon-MS-7E24` (`Node v24.22.3`): `npm run build` EXIT 0 (`PUBLIC_DIST_CLEAN=PASS`, `PUBLIC_DIST_TEST_PARITY=PASS`, `31` test files); `dist/tests/system-audit.test.js` 12/12 PASS (`250.396682ms`); `dist/tests/*.test.js` 157/157 PASS (`887.25175ms`).
+- SHA256: `src/system-audit.ts` `2098f2ed2908e9bc2f21594df88cb6a1790e5ef180a7d684d2ef5cdcb3b874ce`, `tests/system-audit.test.ts` `a5474e7a3d3b9d664af95a44c457a2abb2f7602f9a0415da51199a4bbe369b6d`.
+- No self-scoring (`SELF_REVIEW != INDEPENDENT_AUDIT`). Ready for Hya re-audit via Kit.

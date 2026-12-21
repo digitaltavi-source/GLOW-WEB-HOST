@@ -54,3 +54,36 @@ node --test dist/tests/*.test.js              # EXIT_FULL_TEST=0 (153/153 PASS, 
 
 ## 4. Handoff
 - Ready for **Hya re-audit via Kit**. **No self-score assigned.**
+
+
+## Invariant #1 & #2 Root-Cause Fix (base `d511826fbe2f421402d81b409a50538c49b15aa2`)
+
+### Scope
+- Modified: `src/system-audit.ts`, `tests/system-audit.test.ts`, `experiments/schema13-system-audit/REPORT.md`, `LOGBOOK.md`.
+- Untouched: `src/server.ts`, `main` (`df3ae5fb56abffff904aff95c2a113090a8d573f`), local `/glow/platform/GLOW-WEB-HOST`.
+- Zero live production calls, zero customer data, zero credit spend.
+
+### Root-Cause Fixes
+1. **Invariant #1 — Ambiguous crash/lost-response window between writer effect and receipt commit (`src/system-audit.ts`)**:
+   - Extended `StoredJob.state` with `'pending_reconcile'` plus optional `pending_reason` and `updated_at`.
+   - Inside `store.withLock(...)`, **before** invoking `write(...)`, persist an atomic durable `state: 'in_flight'` intent record (`jobs[jobId]`, `idem_keys[idempotencyKey]`, `business_keys[businessKey]`) to disk via `atomicWriteJson` (`.partial` → `fsync` → `rename` → dir `fsync`).
+   - Wrap `write(...)` and final receipt `commit(next)` in `try/catch`: on any post-intent writer error, timeout, lost response, or receipt commit failure, **never** roll back to missing; atomically transition to `state: 'pending_reconcile'` and throw `RECONCILIATION_REQUIRED`.
+   - On resend/restart (same `idempotency_key` OR different `idempotency_key` matching `business_key`), any non-`'delivered'` state (`in_flight`, `pending_reconcile`, or unknown) throws `RECONCILIATION_REQUIRED` with **0 duplicate writes**.
+2. **Invariant #2 — Re-check approval expiration AT the write point inside the lock (`src/system-audit.ts`)**:
+   - Inside `store.withLock(...)`, immediately **after** checking existing durable records (so replay/lookup of already-committed receipts still succeeds after expiry) and immediately **before** persisting the `in_flight` intent and invoking `write(...)`, re-read `const nowAtWritePoint = nowFn()`.
+   - Re-verify `evidenceAdmissionActor(auth, nowAtWritePoint)` and `verifySystemAuditApproval({ ..., nowSec: nowAtWritePoint })` (scope, actor, operation, `snapshot_hash`, strict integer `budget_cap === 0`, and `expires_at > nowAtWritePoint`).
+   - If expired while waiting on the lock: throw `APPROVAL_EXPIRED` with **0 effects, 0 writes, 0 receipts, and no `in_flight` record left behind**.
+   - `created_at`, `updated_at`, and `committed_at` use `nowAtWritePoint`.
+
+### Measured Build & Test Results (`vernon-MS-7E24`, `Linux 7.0.0-48-generic`, `Node v24.22.3`, `npm 11.19.1`)
+- Note: initial `npm run build` exited `2` due to 3 `TS2532` strict-index checks (`preJobs[0].state` / `jobsAfterFail[0].state`) in `tests/system-audit.test.ts`; fixed with non-null assertions immediately after `assert.equal(..., 1)`.
+- `npm run build`: **EXIT_BUILD=0** (`PUBLIC_DIST_CLEAN=PASS`, `PUBLIC_DIST_TEST_PARITY=PASS`, `PUBLIC_SOURCE_TEST_FILE_COUNT=31`).
+- `node --test dist/tests/system-audit.test.js`: **12/12 PASS** (`0` fail, `250.396682ms`, **EXIT_SYSTEM_AUDIT_TEST=0**).
+- `node --test dist/tests/*.test.js`: **157/157 PASS** (`0` fail, `887.25175ms`, **EXIT_FULL_TEST=0**).
+
+### Verified File SHA256s
+- `src/system-audit.ts`: `2098f2ed2908e9bc2f21594df88cb6a1790e5ef180a7d684d2ef5cdcb3b874ce`
+- `tests/system-audit.test.ts`: `a5474e7a3d3b9d664af95a44c457a2abb2f7602f9a0415da51199a4bbe369b6d`
+
+### Audit Status
+- **NO self-scoring** (`SELF_REVIEW != INDEPENDENT_AUDIT`). Ready for Hya re-audit via Kit.

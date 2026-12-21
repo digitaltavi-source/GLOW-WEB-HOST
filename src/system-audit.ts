@@ -131,10 +131,12 @@ interface StoredJob{
  business_key:string;
  snapshot_hash:string;
  payload_hash:string;
- state:'in_flight'|'delivered'|'reconciliation_required';
+ state:'in_flight'|'pending_reconcile'|'delivered'|'reconciliation_required';
  receipt_ref:string|null;
  audit_id:string|null;
+ pending_reason?:string|null;
  created_at:number;
+ updated_at?:number;
 }
 
 interface StoreState{
@@ -496,24 +498,60 @@ export function createSystemAuditExecutor(write:Write,options:SystemAuditExecuto
 
     const existingBizJobId=state.business_keys[businessKey];
     if(existingBizJobId){
+     const bizJob=state.jobs[existingBizJobId];
+     if(!bizJob||bizJob.state!=='delivered'){
+      throw Error('RECONCILIATION_REQUIRED');
+     }
      throw Error('BUSINESS_KEY_CONFLICT');
     }
 
-    // P1-02: Enforce authoritative, scoped, non-expired approval before ANY write or effect.
+    // Invariant #2: Re-read the clock INSIDE the lock right at the write point
+    // (immediately before persisting the in_flight intent and invoking the writer).
+    const nowAtWritePoint=nowFn();
+    const actorAtWritePoint=evidenceAdmissionActor(auth,nowAtWritePoint);
     const approval=verifySystemAuditApproval({
      token:env.approval_token,
      trustedIssuers:getIssuers(),
-     expectedActorId:identity.actor_id,
+     expectedActorId:actorAtWritePoint.actor_id,
      expectedOperation:SYSTEM_AUDIT_OPERATION,
      expectedSnapshotHash:snapshotHash,
-     nowSec
+     nowSec:nowAtWritePoint
     });
 
     const jobId=`job-${sha256Hex(idempotencyKey+':'+payloadHash).slice(0,12)}`;
     const requestId=deterministicUuid(jobId);
 
-    // Reserve job/idem/business keys atomically before backend write.
-    const actor={...identity,authority_scopes:['ADMIT_SYSTEM_AUDIT']};
+    // Invariant #1: Persist atomic durable in_flight intent on disk BEFORE invoking writer.
+    // If the process stops or response is lost after writer executes and before receipt commit,
+    // any resend/restart sees this record and holds for reconciliation without re-invoking writer.
+    const inFlightJob:StoredJob={
+     schema_version:SYSTEM_AUDIT_SCHEMA_VERSION,
+     tool:SYSTEM_AUDIT_OPERATION,
+     job_id:jobId,
+     request_id:requestId,
+     actor_id:actorAtWritePoint.actor_id,
+     idempotency_key:idempotencyKey,
+     business_key:businessKey,
+     snapshot_hash:snapshotHash,
+     payload_hash:payloadHash,
+     state:'in_flight',
+     receipt_ref:null,
+     audit_id:null,
+     pending_reason:'writer_dispatch_in_flight',
+     created_at:nowAtWritePoint,
+     updated_at:nowAtWritePoint
+    };
+    const inFlightState:StoreState={
+     schema_version:SYSTEM_AUDIT_SCHEMA_VERSION,
+     jobs:{...state.jobs,[jobId]:inFlightJob},
+     idem_keys:{...state.idem_keys,[idempotencyKey]:jobId},
+     business_keys:{...state.business_keys,[businessKey]:jobId},
+     receipts:state.receipts,
+     audit_to_receipt:state.audit_to_receipt
+    };
+    commit(inFlightState);
+
+    const actor={...actorAtWritePoint,authority_scopes:['ADMIT_SYSTEM_AUDIT']};
     const request:WebRequestType={
      request_id:requestId,
      operation:'next_factory_control',
@@ -522,7 +560,28 @@ export function createSystemAuditExecutor(write:Write,options:SystemAuditExecuto
      input:{action:'register_system_audit',args:report}
     };
 
-    const backendResponse=await write(String(auth!.extra!.sub),request,actor);
+    let backendResponse:WebResponseType;
+    try{
+     backendResponse=await write(String(auth!.extra!.sub),request,actor);
+    }catch(writeErr){
+     // Post-intent writer error/timeout/lost-response: NEVER roll back to missing.
+     // Persist pending_reconcile so subsequent calls hold for reconciliation with 0 duplicate effects.
+     const reason=writeErr instanceof Error?writeErr.message:String(writeErr);
+     commit({
+      ...inFlightState,
+      jobs:{
+       ...inFlightState.jobs,
+       [jobId]:{
+        ...inFlightJob,
+        state:'pending_reconcile',
+        pending_reason:`writer_error_or_lost_response:${reason.slice(0,200)}`,
+        updated_at:nowFn()
+       }
+      }
+     });
+     throw Error('RECONCILIATION_REQUIRED');
+    }
+
     const payloadObj=(backendResponse.result?.payload??null) as Record<string,unknown>|null;
     const auditId=typeof payloadObj?.audit_id==='string'?payloadObj.audit_id:null;
 
@@ -536,7 +595,7 @@ export function createSystemAuditExecutor(write:Write,options:SystemAuditExecuto
      business_key:businessKey,
      snapshot_hash:snapshotHash,
      payload_hash:payloadHash,
-     actor_id:identity.actor_id,
+     actor_id:actorAtWritePoint.actor_id,
      approval_issuer:approval.issuer,
      approval_nonce:approval.nonce,
      approval_expires_at:approval.expires_at,
@@ -553,35 +612,49 @@ export function createSystemAuditExecutor(write:Write,options:SystemAuditExecuto
      ...receiptBody,
      receipt_ref:receiptHash,
      receipt_hash:receiptHash,
-     committed_at:nowSec
+     committed_at:nowAtWritePoint
     };
 
     const next:StoreState={
      schema_version:SYSTEM_AUDIT_SCHEMA_VERSION,
      jobs:{
-      ...state.jobs,
+      ...inFlightState.jobs,
       [jobId]:{
-       schema_version:SYSTEM_AUDIT_SCHEMA_VERSION,
-       tool:SYSTEM_AUDIT_OPERATION,
-       job_id:jobId,
-       request_id:requestId,
-       actor_id:identity.actor_id,
-       idempotency_key:idempotencyKey,
-       business_key:businessKey,
-       snapshot_hash:snapshotHash,
-       payload_hash:payloadHash,
+       ...inFlightJob,
        state:'delivered',
        receipt_ref:receiptHash,
        audit_id:auditId,
-       created_at:nowSec
+       pending_reason:null,
+       updated_at:nowAtWritePoint
       }
      },
-     idem_keys:{...state.idem_keys,[idempotencyKey]:jobId},
-     business_keys:{...state.business_keys,[businessKey]:jobId},
-     receipts:{...state.receipts,[receiptHash]:receipt},
-     audit_to_receipt:auditId?{...state.audit_to_receipt,[auditId]:receiptHash}:state.audit_to_receipt
+     idem_keys:inFlightState.idem_keys,
+     business_keys:inFlightState.business_keys,
+     receipts:{...inFlightState.receipts,[receiptHash]:receipt},
+     audit_to_receipt:auditId?{...inFlightState.audit_to_receipt,[auditId]:receiptHash}:inFlightState.audit_to_receipt
     };
-    commit(next);
+    try{
+     commit(next);
+    }catch(commitErr){
+     const reason=commitErr instanceof Error?commitErr.message:String(commitErr);
+     try{
+      commit({
+       ...inFlightState,
+       jobs:{
+        ...inFlightState.jobs,
+        [jobId]:{
+         ...inFlightJob,
+         state:'pending_reconcile',
+         pending_reason:`receipt_commit_failed:${reason.slice(0,200)}`,
+         updated_at:nowFn()
+        }
+       }
+      });
+     }catch{
+      // Durable in_flight record is already persisted on disk; caller must reconcile.
+     }
+     throw Error('RECONCILIATION_REQUIRED');
+    }
     return {...backendResponse,schema13_receipt:receipt,replayed:false};
    });
   }finally{
