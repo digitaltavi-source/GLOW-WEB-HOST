@@ -42,3 +42,18 @@ Before running the 1 fake 0-credit render job **through the live external Hostin
 1. `gateway_4locks_patch.php` checks into the live Hostinger gateway (`php -l` verified on Hostinger PHP 8.3).
 2. A separate live `approve`-scoped token in `~/.glow-hau-ky-mcp-tokens` (distinct from `propose`, `read`, `factory`).
 3. Wiring `render_preview_export` + QC verification into the live `poller_hau_ky.py` / `mcp_server.py` `HAU_KY_FACTORY_SUBMIT` execution path.
+
+## 6. External Hostinger Candidate-Route Deployment Check (2026-12-21, Base `649ecedf425c083c375769a50705caefe40c93e6`)
+
+- **Distinction (explicit):** Earlier job `JOB-b3d04d065c80b565` (Section 4 above) was an **isolated local `/tmp/` self-test job — NOT an external Hostinger gateway job**.
+- **External-gateway deployment verdict:** **`SAFE HOLD — HOSTINGER SSH TARGET / REMOTE PATH MISSING (STEP 1 BLOCKED)`**
+- **Exact measured evidence on `vernon-MS-7E24`:**
+  - SSH key files present: `~/.ssh/hostinger_glow` (`411` bytes, contents redacted), `~/.ssh/hostinger_glow.pub` (`glow-hostinger-linux`).
+  - `known_hosts` contains `[195.35.62.38]:65002` and `[45.130.228.180]:65002`.
+  - **Missing:** `~/.ssh/config` does not exist (`No such file or directory`), and no SSH username, remote Hostinger document-root path, or deploy script exists in `/home/vernon/glow/hostinger-gateway/` or `/home/vernon/glow/step5-f123-20261218/`.
+  - **Local PHP CLI:** `php: command not found` on `vernon-MS-7E24`, so PHP 8.3 `php -l` syntax verification cannot run locally prior to upload.
+- **Atomic safety hold:** Because Step 1 (Hostinger backup + `php -l` + isolated candidate route deploy) cannot be executed without the exact SSH target/remote path, Steps 2 (live `~/.glow-hau-ky-mcp-tokens`) and 3 (live `poller_hau_ky.py`/`mcp_server.py`) were **NOT** partially mutated, and **0 new external-gateway render jobs were submitted** (no direct `127.0.0.1:8771` substitution, `proj-5c839a280506` untouched, `0` credits spent, `0` secrets leaked).
+- **Exact input needed from Bòo / Kit to resume immediately:**
+  1. Exact Hostinger SSH target (`<user>@<host> -p 65002`) matching `~/.ssh/hostinger_glow`.
+  2. Exact remote path for the isolated candidate gateway route on Hostinger (e.g., `.../public_html/glow-gateway-sandbox/` or exact path of `glow-gateway/`).
+- **Audit Note:** **No self-scoring** (`SELF_REVIEW != INDEPENDENT_AUDIT`). Ready for Hya verification via Kit.

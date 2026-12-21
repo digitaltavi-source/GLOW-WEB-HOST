@@ -77,3 +77,10 @@
 - Implemented all 4 locks strictly inside `experiments/schema13-system-audit/hau-ky-4locks-sandbox/` (`gateway_4locks_patch.php`, `hau_ky_4locks_sandbox.py`, `test_4locks_sandbox.py`). Zero changes to `src/`, `tests/`, `dist/`, `.ts`, live production Hostinger, live `g1-data`, or `proj-5c839a280506`.
 - Self-tests (`python3 -B test_4locks_sandbox.py`): **`EXIT_CODE=0`, `5/5 ok` in `2.692s`**, including 1 real isolated 0-credit `ffmpeg` render (`JOB-b3d04d065c80b565`, `credit: 0`, `render_count: 1`, `qc: {pass: true, same_plan_hash: true, frame_diff: 0, ssim: 0.999203}`, `receipt_sha256: f1131c7dfd67ed5d2978c96aac9162cdc3125526849977ac07c9766c763fb27b`, replay returns same job/receipt with `render_count: 1`, reused token rejected).
 - Added `experiments/schema13-system-audit/HAU_KY_4LOCKS_COMPLETE_REPORT.md`. `main` untouched (`df3ae5fb56abffff904aff95c2a113090a8d573f`). No self-scoring (`SELF_REVIEW != INDEPENDENT_AUDIT`).
+
+### 2026-12-21 — External Hostinger Candidate-Route Deploy Check (`SAFE HOLD`, `GLOW-WEB-HOST` `sandbox`, base `649ecedf425c083c375769a50705caefe40c93e6`)
+- **Explicit distinction:** `JOB-b3d04d065c80b565` was an isolated local `/tmp/` self-test job — **NOT** an external Hostinger gateway job.
+- **Verdict: `SAFE HOLD — HOSTINGER SSH TARGET / REMOTE PATH MISSING (STEP 1 BLOCKED)`.**
+- On `vernon-MS-7E24`: `~/.ssh/hostinger_glow` and `known_hosts` (`[195.35.62.38]:65002`, `[45.130.228.180]:65002`) exist, but `~/.ssh/config` is missing and no SSH username, remote Hostinger document-root path, or deploy script exists in `/home/vernon/glow/hostinger-gateway/` or `/home/vernon/glow/step5-f123-20261218/`. Also `php` CLI is not installed locally (`php: command not found`).
+- Atomic hold: Steps 2 & 3 were NOT partially mutated; **0 new external-gateway render jobs submitted**, zero direct `127.0.0.1:8771` substitutions, `proj-5c839a280506` untouched, `0` credits, `0` secrets leaked.
+- Updated `experiments/schema13-system-audit/HAU_KY_4LOCKS_COMPLETE_REPORT.md` (Section 6). `main` untouched (`df3ae5fb56abffff904aff95c2a113090a8d573f`). No self-scoring (`SELF_REVIEW != INDEPENDENT_AUDIT`).
