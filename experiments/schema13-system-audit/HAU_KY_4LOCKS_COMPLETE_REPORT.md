@@ -128,3 +128,17 @@ Before running the 1 fake 0-credit render job **through the live external Hostin
 - **Redacted state, chronological trace, 3-actor gap & 7-case counter table**: `experiments/schema13-system-audit/evidence/JOB-5812f83b45b13c42-redacted-state-and-log.md` (SHA-256: `6712ca10f8ecf72f851397025a7f1492f41ecb8446c2239902d74588776a5e58`).
 - **Direct Hostinger state timestamps (UTC)**: `created_at: 2026-12-21T13:53:27+00:00`, `claimed_at: 2026-12-21T13:53:27+00:00`, `completed_at: 2026-12-21T13:53:31+00:00`. Hostinger HTTP access log dirs (`$HOME/logs`, `$HOME/domains/peachpuff-frog-205135.hostingersite.com/logs`) do not exist (`NO_DIR`).
 - **Honest 3-actor gap**: `proposer` and `approver` principal IDs are `missing/not recorded at runtime` on the gateway server (server validates shared HMAC + `approval_token` length `8..200` only; `approver != proposer` was enforced only in client driver). `worker/poller` sent `poller_id: vernon-ms-7e24-4locks-e2e` on `/poll`, not persisted in `state.json`.
+
+
+---
+
+## 11. Server-Side Principal Separation & Strict Approval Binding (`sandbox` v2, 2026-12-21)
+
+> **Status**: `HOLD — chờ Hya kiểm lại` (`SELF_REVIEW != INDEPENDENT_AUDIT`, no self-scoring).
+
+- **Source file committed**: `experiments/schema13-system-audit/hau-ky-4locks-sandbox/gateway_4locks_principal_sep.php` (SHA-256: `f75476f807aba6d4a504ce588cffe1b10269fff31070b21c44ac2d5ef78c36c9`, byte-identical to deployed `/glow-gateway-4locks/index.php`).
+- **Staging proof file**: `experiments/schema13-system-audit/evidence/principal-separation-staging-proof.md` (SHA-256: `0b9121a25df25ef50fd886038be7dcc737f36beba08024da3a7942c844953434`).
+- **Backup & rollback**: `$HOME/backups/glow-gateway-4locks-pre-psep-20261221/` (`state.json` SHA-256 `9f337662a891c0cc11b29f5df0d98e0c4895c998f7fed336df32cde5fdbb2474`).
+- **PHP 8.3.38 lint**: `No syntax errors detected`.
+- **Staging verification (isolated `php-cgi`, `RENDER_DISABLED=1`, `render_invocations=0`)**: **10/10 passed** — 1 allow case (`hk-proposer-01` != `hk-approver-01` != `hk-worker-01`, `JOB-7d4c75028b0ab77e`, `APR-cc0a6ba4eb1e85f6`, `used: true`) + 9 reject cases (missing credential `401`, wrong scope `403`, client ID mismatch `403`, `proposer==approver` `403`, wrong `plan_hash` `403`, expired approval `403`, reused approval `403`, `proposer==worker` `403`, `approver==worker` `403`). Secret check: `CLEAN_ZERO_TOKENS_ZERO_HASHES_ZERO_SECRETS`.
+- **Post-test reconciliation**: `$HOME/.glow-gateway-4locks-state/state.json` SHA-256 unchanged (`9f337662a891c0cc11b29f5df0d98e0c4895c998f7fed336df32cde5fdbb2474`), `JOB-5812f83b45b13c42` receipt SHA-256 unchanged (`c7fa6f89747249c86222c9ce0393a62d778c5d9726d990a0e0ac7b476600332c`), live `/glow-gateway/` untouched (`HTTP 200`, `age_sec=40`), `main` untouched (`df3ae5fb56abffff904aff95c2a113090a8d573f`).
