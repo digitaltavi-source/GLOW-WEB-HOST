@@ -1,7 +1,8 @@
 {
-  "config_version": "v2.1-isolated-oneshot-preflight",
+  "config_version": "v2.1-unified-oneshot-worker",
   "endpoint_route": "/glow-gateway-4locks/",
   "endpoint_base_url": "https://peachpuff-frog-205135.hostingersite.com/glow-gateway-4locks/",
+  "render_factory_url": "http://127.0.0.1:8771/render_preview_export",
   "worker_principal_id": "hk-worker-01",
   "worker_scope": "worker",
   "auth_header_name": "X-Glow-Principal-Token",
@@ -10,7 +11,12 @@
     "proj-d8701b44ad06"
   ],
   "credit_ceiling": 0,
-  "renderer_disabled": true,
+  "allowed_modes": [
+    "preflight-no-render",
+    "render-once",
+    "recover-verify",
+    "verify-journal"
+  ],
   "env_var_names_only": [
     "GLOW_GATEWAY_4LOCKS_PRINCIPALS_FILE",
     "GLOW_GATEWAY_4LOCKS_RENDER_DISABLED",

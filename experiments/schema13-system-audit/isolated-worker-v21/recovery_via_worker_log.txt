@@ -1,0 +1,38 @@
+# GLOW Video Host V2.1 — Recovery via Worker's OWN Code Path (recover_verify_code_path)
+# Prepared-Inputs-On-Copy: T0 snapshot JSON + hash-chained post-T0 WAL JSONL (ephemeral staging)
+# Executed-By-Pinned-Worker: recover_verify_code_path() (WAL chain verify, atomic fsync merge, health/status/non-owner/poll/replay)
+# Render-Invocations: 0 | Credit: 0 | Secrets: ZERO
+---
+{
+  "recovery_start": "2026-12-21T16:05:52.529+00:00",
+  "input_snapshot_sha256": "3fe08cedc1c3e58eefd833f2bfd7f1174cbaa63c88af3cc210463d86e9eacbdb",
+  "input_wal_journal_sha256": "6f9e1f361d188aac0e79e14811da831782307d12ecebe07797a4d9bbedc48a14",
+  "wal_entries_verified": 1,
+  "wal_last_hash": "af5d299b09bc3843f4bfe822c1682821f1e4cd517ec719c26cf738c837198f75",
+  "recovered_state_sha256": "98577f866cdae8bcff6caa1f7c1d1251effdcfcff565e1a9e1be3a11c3b706fd",
+  "recovered_job_count": 2,
+  "duplicate_receipt_count": 0,
+  "render_invocations": 0,
+  "health_200_at": "2026-12-21T16:05:52.681+00:00",
+  "health_status": 200,
+  "rto_to_health_ms": 151.13,
+  "owner_status_200_at": "2026-12-21T16:05:52.824+00:00",
+  "owner_status_code": 200,
+  "owner_receipt_seq": 2,
+  "owner_receipt_hash": "7bc178f69b622318d7f9284281088d8f766b4780b839335f4e9cb9ade0b39e0f",
+  "owner_job_status": "COMPLETED",
+  "rto_to_owner_status_ms": 294.64,
+  "non_owner_status_code": 403,
+  "non_owner_error": "STATUS_ACCESS_DENIED",
+  "post_recovery_poll_status": 200,
+  "post_recovery_poll_job": null,
+  "replay_submit_status": 200,
+  "replay_submit_duplicate": true,
+  "replay_submit_receipt_seq": 2,
+  "replay_submit_receipt_hash": "7bc178f69b622318d7f9284281088d8f766b4780b839335f4e9cb9ade0b39e0f",
+  "rpo_lost_receipts": 0,
+  "post_t0_job_id": "JOB-f32a7ee340f6cfd3",
+  "post_t0_receipt_seq_expected": 2,
+  "post_t0_receipt_hash_expected": "7bc178f69b622318d7f9284281088d8f766b4780b839335f4e9cb9ade0b39e0f",
+  "receipt_exact_match": true
+}

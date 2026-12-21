@@ -1,0 +1,124 @@
+# GLOW Video Host V2.1 — Unified Worker Real No-Render Preflight Run Log (Redacted)
+# Worker-SHA256: 59eb209b3ee4c2576a1ee79a213d34ff6ddda4bca69884c171357ae29a6c9d6d
+# Config-SHA256: ba45128881b3c26a8d5b4d6cc6b565c865a470d0f0ebe3671b86313fb38e0304
+# CLI-Preflight: python3 isolated_oneshot_worker_v21.py --mode preflight-no-render --config isolated_worker_config_v21.json --job-id JOB-d8e6ab7e8b75591f
+# CLI-Render:    python3 isolated_oneshot_worker_v21.py --mode render-once --config isolated_worker_config_v21.json --job-id <APPROVED_JOB_ID>
+# CLI-Diff:      EXACTLY two arguments differ: (--mode preflight-no-render vs --mode render-once) and (--job-id)
+# Render-Invocations: 0 | Credit: 0 | Secrets: ZERO
+---
+{
+  "main_invocation": {
+    "exit_code": 0,
+    "body": {
+      "ok": true,
+      "mode": "preflight-no-render",
+      "status": "STOPPED_BEFORE_RENDER_PREFLIGHT",
+      "job_id": "JOB-d8e6ab7e8b75591f",
+      "project_id": "proj-d8701b44ad06",
+      "worker_principal_id": "hk-worker-01",
+      "post_preflight_job_state": "CLAIMED_HELD_NO_RENDER",
+      "render_invocations": 0,
+      "credit": 0,
+      "journal_seq": 2,
+      "journal_last_hash": "0e0698a9fd14916ae4f897b7a8142e4ec998abe2429a638df5be7237aa732d91"
+    }
+  },
+  "concurrent_flock_rejected": {
+    "exit_code": 11,
+    "body": {
+      "ok": false,
+      "error": "CONCURRENT_LOCK_HELD",
+      "claims": 0,
+      "render_invocations": 0
+    }
+  },
+  "sequential_oneshot_rejected": {
+    "exit_code": 12,
+    "body": {
+      "ok": false,
+      "error": "ONESHOT_ALREADY_CONSUMED",
+      "claims": 0,
+      "render_invocations": 0
+    }
+  },
+  "journal_verify_clean": {
+    "exit_code": 0,
+    "body": {
+      "ok": true,
+      "entries": 2,
+      "last_hash": "0e0698a9fd14916ae4f897b7a8142e4ec998abe2429a638df5be7237aa732d91"
+    }
+  },
+  "journal_verify_1byte_tamper": {
+    "exit_code": 31,
+    "body": {
+      "ok": false,
+      "error": "JOURNAL_CHAIN_BROKEN at seq=1"
+    }
+  }
+}
+
+# Rejection Matrix
+{
+  "second_synthetic_job_id": {
+    "exit_code": 22,
+    "body": {
+      "ok": false,
+      "error": "REJECT_JOB_ID_NOT_PERMITTED",
+      "exit_code": 22,
+      "job_id": "JOB-805dd59f8e658839",
+      "render_invocations": 0
+    }
+  },
+  "live_route_rejected": {
+    "exit_code": 21,
+    "body": {
+      "ok": false,
+      "error": "REJECT_ROUTE_NOT_ISOLATED",
+      "claims": 0,
+      "render_invocations": 0
+    }
+  },
+  "nonzero_credit_rejected": {
+    "exit_code": 24,
+    "body": {
+      "ok": false,
+      "error": "REJECT_CREDIT_NOT_ZERO",
+      "exit_code": 24,
+      "job_id": "JOB-f1d66446c8c93265",
+      "render_invocations": 0
+    }
+  },
+  "bad_worker_credential": {
+    "exit_code": 26,
+    "body": {
+      "ok": false,
+      "error": "PRINCIPAL_AUTH_INVALID",
+      "http": 401,
+      "claims": 0,
+      "render_invocations": 0
+    }
+  },
+  "wrong_scope_proposer": {
+    "exit_code": 26,
+    "body": {
+      "ok": false,
+      "error": "PRINCIPAL_ID_MISMATCH",
+      "http": 403,
+      "claims": 0,
+      "render_invocations": 0
+    }
+  },
+  "bad_cred_perm_0644": {
+    "exit_code": 25,
+    "body": {}
+  },
+  "gateway_unlisted_project": {
+    "http": 403,
+    "error": "PROJECT_NOT_ALLOWLISTED"
+  },
+  "server_mismatched_client_id": {
+    "http": 403,
+    "error": "PRINCIPAL_ID_MISMATCH"
+  }
+}

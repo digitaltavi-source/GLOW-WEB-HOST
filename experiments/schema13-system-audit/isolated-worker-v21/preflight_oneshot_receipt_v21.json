@@ -1,154 +1,183 @@
 {
-  "receipt_type": "GLOW_VIDEO_HOST_ISOLATED_ONESHOT_WORKER_V2_1_RECEIPT",
+  "receipt_type": "GLOW_VIDEO_HOST_UNIFIED_ONESHOT_WORKER_V2_1_RECEIPT",
   "status": "HOLD duy\u1ec7t d\u1ef1ng \u2014 ch\u1edd Hya ki\u1ec3m ch\u1ee9ng",
   "self_scoring": false,
-  "generated_at_utc": "2026-12-21T15:53:38.452+00:00",
-  "base_commit_sha": "3508cfab8d5a93bdf1ffdc48ce681301908b0879",
+  "ran_at_utc": "2026-12-21T16:05:53.358+00:00",
+  "base_commit_sha": "f503cb64102acc1090782a8902dc9369b84394ca",
   "main_branch_untouched_sha": "df3ae5fb56abffff904aff95c2a113090a8d573f",
-  "hard_limits": {
-    "render_invocations": 0,
-    "credit": 0,
-    "renderer_disabled_unconditionally": true,
-    "live_poller_touched": false,
-    "live_gateway_touched": false,
-    "secrets_or_token_hashes_included": false
-  },
-  "pinned_artifacts": {
-    "worker_path": "experiments/schema13-system-audit/isolated-worker-v21/isolated_oneshot_worker_v21.py",
-    "worker_sha256": "04e79edd3371d4e4749ef79e7ea7a251a26dc432bbddbf36ba8422e0ff74967e",
-    "config_path": "experiments/schema13-system-audit/isolated-worker-v21/isolated_worker_config_v21.json",
-    "config_sha256": "06d724298cbbe7c846ef5c792fb79ed0f42790952dfd1ae62e98fe33baae5fbe",
-    "interpreter": "/usr/bin/python3",
-    "interpreter_version": "3.14.4",
-    "exact_command_template": "python3 experiments/schema13-system-audit/isolated-worker-v21/isolated_oneshot_worker_v21.py --config experiments/schema13-system-audit/isolated-worker-v21/isolated_worker_config_v21.json",
-    "cwd": "repo_root",
-    "env_var_names_only": [
-      "GLOW_GATEWAY_4LOCKS_PRINCIPALS_FILE",
-      "GLOW_GATEWAY_4LOCKS_RENDER_DISABLED",
-      "GLOW_GATEWAY_4LOCKS_STATE_DIR",
-      "GLOW_ISO_WORKER_CRED_FILE"
-    ],
-    "live_poller_before_sha256": "d5097b6994750cc2660d36ed0a2f2b0616a9c85bf35b03919d0c392591557ee3",
+  "interpreter": "/usr/bin/python3",
+  "local_python_version": "3.14.4",
+  "direct_dependency_modules": "stdlib only (argparse, base64, datetime, fcntl, hashlib, hmac, json, os, stat, subprocess, sys, time, urllib.error, urllib.request)",
+  "cli_preflight": "python3 experiments/schema13-system-audit/isolated-worker-v21/isolated_oneshot_worker_v21.py --mode preflight-no-render --config experiments/schema13-system-audit/isolated-worker-v21/isolated_worker_config_v21.json --job-id JOB-d8e6ab7e8b75591f",
+  "cli_render": "python3 experiments/schema13-system-audit/isolated-worker-v21/isolated_oneshot_worker_v21.py --mode render-once --config experiments/schema13-system-audit/isolated-worker-v21/isolated_worker_config_v21.json --job-id <APPROVED_JOB_ID>",
+  "cli_diff_only": [
+    "--mode (preflight-no-render vs render-once)",
+    "--job-id (<preflight_job_id> vs <approved_job_id>)"
+  ],
+  "env_var_names_only": [
+    "GLOW_GATEWAY_4LOCKS_PRINCIPALS_FILE",
+    "GLOW_GATEWAY_4LOCKS_RENDER_DISABLED",
+    "GLOW_GATEWAY_4LOCKS_STATE_DIR",
+    "GLOW_ISO_WORKER_CRED_FILE"
+  ],
+  "pins": {
+    "gateway_index_php_sha256": "a7fe3fdcfa495b811058dd8f6c65d6a422b4f4a09592806a6779ca19d775fe15",
+    "gateway_index_php_match": true,
+    "principals_json_sha256": "e3ae6d04664440c4bb9ec0ffdfc0b296f9cd0fa141c7889f296bd17a5c2c002a",
+    "principals_json_match": true,
+    "iso_state_sha256": "9f337662a891c0cc11b29f5df0d98e0c4895c998f7fed336df32cde5fdbb2474",
+    "iso_state_match": true,
+    "worker_sha256": "59eb209b3ee4c2576a1ee79a213d34ff6ddda4bca69884c171357ae29a6c9d6d",
+    "config_sha256": "ba45128881b3c26a8d5b4d6cc6b565c865a470d0f0ebe3671b86313fb38e0304",
     "live_poller_after_sha256": "d5097b6994750cc2660d36ed0a2f2b0616a9c85bf35b03919d0c392591557ee3",
     "live_poller_byte_identical": true
   },
-  "static_scan_proof": {
-    "forbidden_markers_checked": [
-      ".glow-gateway-state",
-      "poller_hau_ky.py",
-      "mcp-queue-v2",
-      "mcp-queue-sop",
-      "mcp-queue-v3b",
-      "GLOW_GATEWAY_SECRET_FILE"
-    ],
-    "config_hits": [],
-    "worker_hits_outside_denylist": [],
-    "clean_zero_live_refs": true
-  },
-  "anti_overlap_and_oneshot_proof": {
-    "concurrent_first_holder": {
+  "preflight_run": {
+    "main_invocation": {
       "exit_code": 0,
       "body": {
         "ok": true,
-        "status": "DRY_RUN_ACCEPTED_NO_RENDER",
-        "job_id": "JOB-edf4b272bb4f19f8",
+        "mode": "preflight-no-render",
+        "status": "STOPPED_BEFORE_RENDER_PREFLIGHT",
+        "job_id": "JOB-d8e6ab7e8b75591f",
+        "project_id": "proj-d8701b44ad06",
         "worker_principal_id": "hk-worker-01",
+        "post_preflight_job_state": "CLAIMED_HELD_NO_RENDER",
         "render_invocations": 0,
         "credit": 0,
-        "claims": 0,
         "journal_seq": 2,
-        "journal_last_hash": "3faa91308fc5de740d749d3dccd8077743ba91e7f9bd9af60849eefb0219bb3b",
-        "events": [
-          "PREFLIGHT_STARTED",
-          "PREFLIGHT_DRY_RUN_ACCEPTED"
-        ]
+        "journal_last_hash": "0e0698a9fd14916ae4f897b7a8142e4ec998abe2429a638df5be7237aa732d91"
       }
     },
-    "concurrent_second_rejected": {
+    "concurrent_flock_rejected": {
       "exit_code": 11,
       "body": {
         "ok": false,
         "error": "CONCURRENT_LOCK_HELD",
-        "claims": 0
+        "claims": 0,
+        "render_invocations": 0
       }
     },
-    "sequential_second_rejected": {
+    "sequential_oneshot_rejected": {
       "exit_code": 12,
       "body": {
         "ok": false,
         "error": "ONESHOT_ALREADY_CONSUMED",
-        "claims": 0
+        "claims": 0,
+        "render_invocations": 0
+      }
+    },
+    "journal_verify_clean": {
+      "exit_code": 0,
+      "body": {
+        "ok": true,
+        "entries": 2,
+        "last_hash": "0e0698a9fd14916ae4f897b7a8142e4ec998abe2429a638df5be7237aa732d91"
+      }
+    },
+    "journal_verify_1byte_tamper": {
+      "exit_code": 31,
+      "body": {
+        "ok": false,
+        "error": "JOURNAL_CHAIN_BROKEN at seq=1"
       }
     }
   },
-  "pre_claim_gate_matrix": {
-    "wrong_route_live": {
-      "exit_code": 21,
-      "body": {
-        "ok": false,
-        "error": "REJECT_ROUTE_NOT_ISOLATED",
-        "exit_code": 21,
-        "claims": 0
-      }
-    },
+  "rejection_matrix": {
     "second_synthetic_job_id": {
       "exit_code": 22,
       "body": {
         "ok": false,
         "error": "REJECT_JOB_ID_NOT_PERMITTED",
         "exit_code": 22,
-        "claims": 0
+        "job_id": "JOB-805dd59f8e658839",
+        "render_invocations": 0
       }
     },
-    "live_like_job_id": {
-      "exit_code": 22,
+    "live_route_rejected": {
+      "exit_code": 21,
       "body": {
         "ok": false,
-        "error": "REJECT_JOB_ID_NOT_PERMITTED",
-        "exit_code": 22,
-        "claims": 0
+        "error": "REJECT_ROUTE_NOT_ISOLATED",
+        "claims": 0,
+        "render_invocations": 0
       }
     },
-    "unlisted_project": {
-      "exit_code": 23,
-      "body": {
-        "ok": false,
-        "error": "REJECT_PROJECT_NOT_ALLOWLISTED",
-        "exit_code": 23,
-        "claims": 0
-      }
-    },
-    "nonzero_credit": {
+    "nonzero_credit_rejected": {
       "exit_code": 24,
       "body": {
         "ok": false,
         "error": "REJECT_CREDIT_NOT_ZERO",
         "exit_code": 24,
-        "claims": 0
+        "job_id": "JOB-f1d66446c8c93265",
+        "render_invocations": 0
+      }
+    },
+    "bad_worker_credential": {
+      "exit_code": 26,
+      "body": {
+        "ok": false,
+        "error": "PRINCIPAL_AUTH_INVALID",
+        "http": 401,
+        "claims": 0,
+        "render_invocations": 0
+      }
+    },
+    "wrong_scope_proposer": {
+      "exit_code": 26,
+      "body": {
+        "ok": false,
+        "error": "PRINCIPAL_ID_MISMATCH",
+        "http": 403,
+        "claims": 0,
+        "render_invocations": 0
       }
     },
     "bad_cred_perm_0644": {
       "exit_code": 25,
       "body": {}
-    }
-  },
-  "hostinger_v21_auth_matrix": {
-    "bad_worker_credential": {
-      "http": 401,
-      "error": "PRINCIPAL_AUTH_INVALID"
     },
-    "wrong_scope_proposer_polling": {
+    "gateway_unlisted_project": {
       "http": 403,
-      "error": "PRINCIPAL_SCOPE_DENIED"
+      "error": "PROJECT_NOT_ALLOWLISTED"
     },
-    "mismatched_client_id": {
+    "server_mismatched_client_id": {
       "http": 403,
       "error": "PRINCIPAL_ID_MISMATCH"
-    },
-    "valid_worker_empty_poll": {
-      "http": 200,
-      "error": null
     }
+  },
+  "recovery_via_worker_code_path": {
+    "recovery_start": "2026-12-21T16:05:52.529+00:00",
+    "input_snapshot_sha256": "3fe08cedc1c3e58eefd833f2bfd7f1174cbaa63c88af3cc210463d86e9eacbdb",
+    "input_wal_journal_sha256": "6f9e1f361d188aac0e79e14811da831782307d12ecebe07797a4d9bbedc48a14",
+    "wal_entries_verified": 1,
+    "wal_last_hash": "af5d299b09bc3843f4bfe822c1682821f1e4cd517ec719c26cf738c837198f75",
+    "recovered_state_sha256": "98577f866cdae8bcff6caa1f7c1d1251effdcfcff565e1a9e1be3a11c3b706fd",
+    "recovered_job_count": 2,
+    "duplicate_receipt_count": 0,
+    "render_invocations": 0,
+    "health_200_at": "2026-12-21T16:05:52.681+00:00",
+    "health_status": 200,
+    "rto_to_health_ms": 151.13,
+    "owner_status_200_at": "2026-12-21T16:05:52.824+00:00",
+    "owner_status_code": 200,
+    "owner_receipt_seq": 2,
+    "owner_receipt_hash": "7bc178f69b622318d7f9284281088d8f766b4780b839335f4e9cb9ade0b39e0f",
+    "owner_job_status": "COMPLETED",
+    "rto_to_owner_status_ms": 294.64,
+    "non_owner_status_code": 403,
+    "non_owner_error": "STATUS_ACCESS_DENIED",
+    "post_recovery_poll_status": 200,
+    "post_recovery_poll_job": null,
+    "replay_submit_status": 200,
+    "replay_submit_duplicate": true,
+    "replay_submit_receipt_seq": 2,
+    "replay_submit_receipt_hash": "7bc178f69b622318d7f9284281088d8f766b4780b839335f4e9cb9ade0b39e0f",
+    "rpo_lost_receipts": 0,
+    "post_t0_job_id": "JOB-f32a7ee340f6cfd3",
+    "post_t0_receipt_seq_expected": 2,
+    "post_t0_receipt_hash_expected": "7bc178f69b622318d7f9284281088d8f766b4780b839335f4e9cb9ade0b39e0f",
+    "receipt_exact_match": true
   },
   "counters": {
     "live_before": {
@@ -170,64 +199,8 @@
       "canon_sha256": "03e40639fc5de3ec4c69afb4b34ca892d11105c718c3d0fd65d5703acea7893d"
     },
     "live_unchanged": true,
-    "iso_state_unchanged": true,
-    "host_staging_cleaned": true
+    "iso_state_unchanged": true
   },
-  "journal_and_tamper_proof": {
-    "journal_path": "experiments/schema13-system-audit/isolated-worker-v21/sample_hash_chained_journal_v21.jsonl",
-    "journal_sha256": "d14590637cee1d6186935e4c360e9d4b323dc1217353250147357ea39dc9263c",
-    "resume_first_append": {
-      "exit_code": 0,
-      "body": {
-        "ok": true,
-        "entry": {
-          "seq": 3,
-          "prev_hash": "3faa91308fc5de740d749d3dccd8077743ba91e7f9bd9af60849eefb0219bb3b",
-          "job_id": "JOB-edf4b272bb4f19f8",
-          "event": "PREFLIGHT_RESUMED_REPLAY_CHECK",
-          "ts_utc": "2026-12-21T15:53:37.112+00:00",
-          "meta": {
-            "render_invocations": 0,
-            "credit": 0,
-            "mode": "DRY_RUN_RESUME"
-          },
-          "hash": "118edb27af2204b601acc7ae8c52b3df1c21774c24970922e7675b23536b691d"
-        },
-        "seq": 3,
-        "last_hash": "118edb27af2204b601acc7ae8c52b3df1c21774c24970922e7675b23536b691d",
-        "claims": 0
-      }
-    },
-    "resume_duplicate_skipped": {
-      "exit_code": 0,
-      "body": {
-        "ok": true,
-        "entry": {
-          "skipped_duplicate": true,
-          "seq": 3,
-          "hash": "118edb27af2204b601acc7ae8c52b3df1c21774c24970922e7675b23536b691d",
-          "job_id": "JOB-edf4b272bb4f19f8",
-          "event": "PREFLIGHT_RESUMED_REPLAY_CHECK"
-        },
-        "seq": 3,
-        "last_hash": "118edb27af2204b601acc7ae8c52b3df1c21774c24970922e7675b23536b691d",
-        "claims": 0
-      }
-    },
-    "verify_clean": {
-      "exit_code": 0,
-      "body": {
-        "ok": true,
-        "entries": 3,
-        "last_hash": "118edb27af2204b601acc7ae8c52b3df1c21774c24970922e7675b23536b691d"
-      }
-    },
-    "verify_after_1byte_tamper": {
-      "exit_code": 31,
-      "body": {
-        "ok": false,
-        "error": "JOURNAL_CHAIN_BROKEN at seq=1"
-      }
-    }
-  }
+  "render_invocations": 0,
+  "credit": 0
 }
