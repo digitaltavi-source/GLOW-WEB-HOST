@@ -192,3 +192,7 @@
 
 ### 2026-12-22 07:16 ICT — Hya Builder 8771: HOLD
 Tái lập từ chối 8771 trên ứng viên `afc1e562`, 0 claim/0 dựng. Thiếu định danh/hợp đồng renderer cô lập; không sửa code hay mở cổng bằng đổi số. Bảng bất biến và bàn giao: [HYA-BUILDER-8771-20261222.md](experiments/schema13-system-audit/HYA-BUILDER-8771-20261222.md). Kit xác nhận/giao manifest cô lập, Hya làm ứng viên, Kit/Geni phúc kiểm cùng SHA; Plan B giữ đóng băng, không live/main/credit/dữ liệu khách.
+
+
+### 2026-12-22 07:23 ICT — Hya verified fix4 API, HOLD
+Exact ZIP 86a35583 and entrypoint 586cf5b9 rehashed. PID reported by Kit is the legacy instance; render lookup is RAM-only, with no caller attempt binding. Static checks 7/7 in both modes; zero renderer calls, zero claim, zero render. See [Hya report](experiments/schema13-system-audit/HYA-BUILDER-8771-20261222.md). Plan B unchanged.
