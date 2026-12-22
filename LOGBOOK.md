@@ -188,3 +188,7 @@
 - Base `sandbox` commit: `d83450027db69e655fd149eaa1bdef5afe1c5709` (`main` untouched at `df3ae5fb56abffff904aff95c2a113090a8d573f`).
 - **Kit (nguyên văn):** đồng ý có điều kiện trên `afc1e562be9512431a371b12a29f1489e8231771` và **sign-off hồ sơ đóng băng Plan B tại commit `d83450027db69e655fd149eaa1bdef5afe1c5709`**. **Kit KHÔNG sign-off mở lại hay thực thi render.**
 - Cập nhật `FACT / OPEN / BLOCKER` trong `GLOW_MORNING_REPORT_20261222_0800.md`: sign-off hồ sơ Plan B đã vào `FACT`; `OPEN` giữ rõ chưa ai sign-off mở lại/thực thi render; giữ nguyên `HOLD phương án B`, `execution_enabled = false`, `real_render_invocations = 0`, `credit = 0`.
+
+
+### 2026-12-22 07:16 ICT — Hya Builder 8771: HOLD
+Tái lập từ chối 8771 trên ứng viên `afc1e562`, 0 claim/0 dựng. Thiếu định danh/hợp đồng renderer cô lập; không sửa code hay mở cổng bằng đổi số. Bảng bất biến và bàn giao: [HYA-BUILDER-8771-20261222.md](experiments/schema13-system-audit/HYA-BUILDER-8771-20261222.md). Kit xác nhận/giao manifest cô lập, Hya làm ứng viên, Kit/Geni phúc kiểm cùng SHA; Plan B giữ đóng băng, không live/main/credit/dữ liệu khách.
